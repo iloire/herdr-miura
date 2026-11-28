@@ -6779,6 +6779,15 @@ button.agents-status-head {
   list-style: none;
 }
 
+/* With the labels gone, a task's description has room for three lines. */
+.doable-row .session-prompt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .doable-row .session-title {
   display: flex;
   align-items: center;
