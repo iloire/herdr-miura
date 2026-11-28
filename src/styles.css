@@ -6814,6 +6814,24 @@ button.agents-status-head {
   color: var(--working);
 }
 
+/* The meta line stays one line: the labels come last and are cut short. */
+.doable-row .session-meta {
+  flex-wrap: nowrap;
+}
+
+.doable-row .session-meta > span {
+  flex: none;
+}
+
+.doable-row .session-meta > .doable-labels {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--hue);
+}
+
 .doable-overdue {
   color: var(--blocked);
 }

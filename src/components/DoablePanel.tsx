@@ -353,6 +353,11 @@ export function DoablePanel({
                 <span className="session-meta">
                   {task.due && <span className={overdue(task, today) ? "doable-overdue" : undefined}>{dueLabel(task, today)}</span>}
                   {task.project && <span>{task.project}</span>}
+                  {task.labels.length > 0 && (
+                    <span className="doable-labels" title={task.labels.map((label) => `@${label}`).join(" ")}>
+                      {task.labels.map((label) => `@${label}`).join(" ")}
+                    </span>
+                  )}
                 </span>
               </button>
               <button
