@@ -224,6 +224,27 @@ fn resolve(directory: &str, name: &str, deadline: Instant, accept: fn(&Path) -> 
         .flatten()
         .filter_map(|folder| fs::canonicalize(Path::new(folder).join(&named)).ok())
         .find(|full| accept(full))
+        .or_else(|| deeper(top.as_deref()?, name, deadline))
+}
+
+/// A bare file name, as agents write `render.png` for `docs/renders/render.png`:
+/// the checkout's file of that name in any folder, the newest when several are.
+fn deeper(top: &str, name: &str, deadline: Instant) -> Option<PathBuf> {
+    if name.contains('/') {
+        return None;
+    }
+    let escaped: String = name
+        .chars()
+        .flat_map(|c| if matches!(c, '*' | '?' | '[' | '\\') { vec!['\\', c] } else { vec![c] })
+        .collect();
+    let pathspec = format!(":(glob)**/{escaped}");
+    let args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate", "--", &pathspec];
+    let listing = git::run(top, &args, "find the file", deadline, MAX_LISTING_BYTES).ok()?;
+    paths(&listing)
+        .into_iter()
+        .filter_map(|path| fs::canonicalize(Path::new(top).join(path)).ok())
+        .filter(|full| full.is_file())
+        .max_by_key(|full| fs::metadata(full).and_then(|meta| meta.modified()).ok())
 }
 
 /// A file or folder a pane's text names, by its full path.
@@ -534,6 +555,18 @@ mod tests {
         }
         assert_eq!(find(&sub, &format!("{top}/src/a.rs")).unwrap().path, "src/a.rs");
         assert_eq!(find(&top, "target/out").unwrap().path, "target/out");
+    }
+
+    #[test]
+    fn finds_a_bare_file_name_in_any_folder_of_the_checkout() {
+        let dir = repo();
+        let top = list(&Target::Local, &root(&dir), false).unwrap().unwrap().root;
+        fs::create_dir_all(dir.path().join("docs/renders")).unwrap();
+        fs::write(dir.path().join("docs/renders/back.png"), [1]).unwrap();
+        assert_eq!(find(&top, "back.png").unwrap().path, "docs/renders/back.png");
+        assert_eq!(find(&format!("{top}/src"), "new.txt").unwrap().path, "new.txt");
+        assert!(find(&top, "out").is_none(), "an ignored file is not looked for");
+        assert!(find(&top, "renders").is_none(), "nor a folder");
     }
 
     #[test]

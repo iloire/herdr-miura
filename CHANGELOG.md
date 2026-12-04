@@ -2,6 +2,12 @@
 
 Newest first. Times are UTC.
 
+## 2026-12-04 16:39 — A bare file name opens wherever it is in the checkout
+
+⌘-clicking a file name an agent wrote without its folder, such as `towel-holder-back.png` for
+`docs/renders/towel-holder-back.png`, now opens it: when it is neither in the pane's folder nor at the checkout's
+top, the checkout's file of that name in any folder opens, the newest when several share it.
+
 ## 2026-11-28 07:17 — A queue says what it waits for, and a prompt can run now
 
 A loop in another workspace on the same folder, such as a workspace kept for loops, no longer holds that folder's
