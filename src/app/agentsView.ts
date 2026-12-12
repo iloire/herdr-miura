@@ -9,8 +9,13 @@ const KEY = "sidebar-view";
 
 export type SidebarView = "workspaces" | "agents";
 
+/// How the Agents tab lists them: in sections by status, or in one list by
+/// when each last did something, latest first.
+export type AgentsOrder = "status" | "activity";
+
 export interface SidebarViewState {
   view: SidebarView;
+  order: AgentsOrder;
   /// Finished agents fold to one line by default: they only want a look.
   doneFolded: boolean;
   loopsFolded: boolean;
@@ -19,7 +24,7 @@ export interface SidebarViewState {
   olderFolded: boolean;
 }
 
-const DEFAULT: SidebarViewState = { view: "workspaces", doneFolded: true, loopsFolded: false, recentFolded: false, olderFolded: true };
+const DEFAULT: SidebarViewState = { view: "workspaces", order: "status", doneFolded: true, loopsFolded: false, recentFolded: false, olderFolded: true };
 
 export function loadSidebarView(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): SidebarViewState {
   try {
@@ -27,6 +32,7 @@ export function loadSidebarView(storage: Pick<Storage, "getItem"> | undefined = 
     const record = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
     return {
       view: record.view === "agents" ? "agents" : "workspaces",
+      order: record.order === "activity" ? "activity" : "status",
       doneFolded: typeof record.doneFolded === "boolean" ? record.doneFolded : DEFAULT.doneFolded,
       loopsFolded: typeof record.loopsFolded === "boolean" ? record.loopsFolded : DEFAULT.loopsFolded,
       recentFolded: typeof record.recentFolded === "boolean" ? record.recentFolded : DEFAULT.recentFolded,
@@ -74,7 +80,7 @@ export interface StatusSections {
 /// to Older, latest first (those never seen going idle last), `OLDER_MAX` at most.
 export function statusSections(
   agents: readonly PlacedAgent[],
-  idleSince: IdleSince = {},
+  idleSince: ChangedAt = {},
   now = Date.now(),
 ): StatusSections {
   const sections: StatusSections = { needsYou: [], working: [], done: [], loops: [], recent: [], older: [] };
@@ -106,13 +112,14 @@ export const STAMP_MS = 24 * 60 * 60_000;
 
 const RECENT_KEY = "recent-agents";
 
-/// When each agent last went idle, by pane, in epoch milliseconds. The
-/// snapshot has no time for it, so the window notes it as it sees it happen.
-export type IdleSince = Readonly<Record<string, number>>;
+/// When each agent's status last changed, by pane, in epoch milliseconds: for
+/// an idle one, when it went idle. The snapshot has no time for it, so the
+/// window notes it as it sees it happen.
+export type ChangedAt = Readonly<Record<string, number>>;
 
-/// The `IdleSince` of each daemon boot, by boot id, kept in this window's
+/// The `ChangedAt` of each daemon boot, by boot id, kept in this window's
 /// storage so a restart (Edge's, at every commit) does not empty Recent.
-export type RecentRecords = Readonly<Record<string, IdleSince>>;
+export type RecentRecords = Readonly<Record<string, ChangedAt>>;
 
 export function loadRecent(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): RecentRecords {
   try {
@@ -131,34 +138,45 @@ export function saveRecent(records: RecentRecords, storage: Pick<Storage, "setIt
   }
 }
 
-/// `records` with the agents of boot `bootId` that were busy (`busy`, by pane)
-/// and are idle now stamped `now`, without stamps older than `STAMP_MS` or of
-/// panes this boot no longer has. The same object when nothing changes.
-export function stampIdle(
+/// `records` with the agents of boot `bootId` whose status moved since
+/// `previous` (their `statusKeys`, by pane) stamped `now`, without stamps older
+/// than `STAMP_MS` or of panes this boot no longer has. A pane `previous` does
+/// not know is not stamped: a first snapshot has nothing to have changed from.
+/// The same object when nothing changes.
+export function stampChanges(
   records: RecentRecords,
   bootId: string,
-  busy: ReadonlySet<string>,
+  previous: ReadonlyMap<string, string>,
   agents: readonly Agent[],
   now: number,
 ): RecentRecords {
   const live = new Set(agents.map((agent) => agent.pane_id));
   let changed = false;
-  const next: Record<string, IdleSince> = {};
+  const next: Record<string, ChangedAt> = {};
   for (const [boot, panes] of Object.entries(records)) {
     const kept = Object.entries(panes).filter(([pane, at]) => now - at < STAMP_MS && (boot !== bootId || live.has(pane)));
     if (kept.length !== Object.keys(panes).length) changed = true;
     if (kept.length > 0) next[boot] = Object.fromEntries(kept);
   }
-  for (const agent of agents) {
-    if (busy.has(agent.pane_id) && shownStatus(agent) === "idle") {
-      next[bootId] = { ...next[bootId], [agent.pane_id]: now };
+  for (const [pane, key] of statusKeys(agents)) {
+    const before = previous.get(pane);
+    if (before !== undefined && before !== key) {
+      next[bootId] = { ...next[bootId], [pane]: now };
       changed = true;
     }
   }
   return changed ? next : records;
 }
 
-/// The panes whose agents are not idle, for the next `stampIdle`.
-export function busyPanes(agents: readonly Agent[]): Set<string> {
-  return new Set(agents.filter((agent) => shownStatus(agent) !== "idle").map((agent) => agent.pane_id));
+/// Each agent's shown status and run, by pane, for the next `stampChanges`:
+/// a new run counts as a change even when the status reads the same.
+export function statusKeys(agents: readonly Agent[]): Map<string, string> {
+  return new Map(agents.map((agent) => [agent.pane_id, `${shownStatus(agent)}:${agent.state_change_seq}`]));
+}
+
+/// When an agent last did something: now for one at work, otherwise when its
+/// status last changed, 0 when this window never saw it change.
+export function activityAt(placed: PlacedAgent, changedAt: ChangedAt, now = Date.now()): number {
+  const status = shownStatus(placed.agent);
+  return status === "working" || status === "unknown" ? now : (changedAt[placed.agent.pane_id] ?? 0);
 }

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { OLDER_MAX, type PlacedAgent, RECENT_MAX, RECENT_MS, type StatusSections } from "../app/agentsView";
+import { type AgentsOrder, activityAt, type ChangedAt, OLDER_MAX, type PlacedAgent, RECENT_MAX, RECENT_MS, type StatusSections } from "../app/agentsView";
 import type { Controller } from "../app/controller";
 import { type Outcome, repoName } from "../app/ledger";
 import type { Snapshot } from "../protocol";
@@ -20,10 +20,14 @@ export interface ClosedAsks {
 /// sessions' asks included), then working, then finished, which folds to one
 /// line, then the `/loop` sessions, which never stop, then the ones seen lately, so a task marked seen is not lost, then
 /// the older idle ones, folded at first. A row
-/// names its workspace and goes to the agent's tab.
+/// names its workspace and goes to the agent's tab. By activity instead, one
+/// list of them all, closed sessions' asks too, by when each last did something.
 export function AgentsView({
   controller,
   snapshot,
+  order,
+  agents,
+  changedAt,
   sections,
   closed,
   doneFolded,
@@ -37,6 +41,10 @@ export function AgentsView({
 }: {
   controller: Controller;
   snapshot: Snapshot;
+  order: AgentsOrder;
+  /// Every agent, in the sidebar's order, for the list by activity.
+  agents: readonly PlacedAgent[];
+  changedAt: ChangedAt;
   sections: StatusSections;
   closed: ClosedAsks;
   doneFolded: boolean;
@@ -51,6 +59,40 @@ export function AgentsView({
   const row = (placed: PlacedAgent) => (
     <AgentRow key={placed.agent.pane_id} controller={controller} snapshot={snapshot} agent={placed.agent} place={placed} />
   );
+  const closedRow = (outcome: Outcome) => (
+    <div key={outcome.id} className="agents-closed-row">
+      <button
+        className="card-row"
+        title={`Closed session · ${repoName(outcome.home)}: ${outcome.note}\n${outcome.session ? "Click to resume the session" : "No session to resume"}`}
+        disabled={!outcome.session}
+        onClick={() => closed.onResume(outcome)}
+      >
+        <StatusMark status="blocked" note={outcome.note} />
+        <span className="card-row-name">{outcome.note}</span>
+        <span className="card-row-note card-row-place" style={{ "--hue": "var(--muted)" } as CSSProperties}>
+          {repoName(outcome.home)} · closed
+        </span>
+      </button>
+      <button className="agents-closed-clear" title="Dealt with: stop listing it" aria-label="Clear" onClick={() => closed.onClear(outcome)}>
+        ×
+      </button>
+    </div>
+  );
+  if (order === "activity") {
+    if (agents.length + closed.outcomes.length === 0) return <p className="empty">No agent is open.</p>;
+    const now = Date.now();
+    const listed = [
+      ...agents.map((placed) => ({ at: activityAt(placed, changedAt, now), row: () => row(placed) })),
+      ...closed.outcomes.map((outcome) => ({ at: outcome.time, row: () => closedRow(outcome) })),
+    ].sort((a, b) => b.at - a.at);
+    return (
+      <div className="agents-view">
+        <Section name="By activity" count={listed.length} kind="activity" hint={ACTIVITY_HINT}>
+          {listed.map((entry) => entry.row())}
+        </Section>
+      </div>
+    );
+  }
   const needsYou = sections.needsYou.length + closed.outcomes.length;
   if (needsYou + sections.working.length + sections.done.length + sections.loops.length + sections.recent.length + sections.older.length === 0) {
     return <p className="empty">No agent is working, waiting on you or finished lately.</p>;
@@ -60,25 +102,7 @@ export function AgentsView({
       {needsYou > 0 && (
         <Section name="Needs you" count={needsYou} kind="needs-you">
           {sections.needsYou.map(row)}
-          {closed.outcomes.map((outcome) => (
-            <div key={outcome.id} className="agents-closed-row">
-              <button
-                className="card-row"
-                title={`Closed session · ${repoName(outcome.home)}: ${outcome.note}\n${outcome.session ? "Click to resume the session" : "No session to resume"}`}
-                disabled={!outcome.session}
-                onClick={() => closed.onResume(outcome)}
-              >
-                <StatusMark status="blocked" note={outcome.note} />
-                <span className="card-row-name">{outcome.note}</span>
-                <span className="card-row-note card-row-place" style={{ "--hue": "var(--muted)" } as CSSProperties}>
-                  {repoName(outcome.home)} · closed
-                </span>
-              </button>
-              <button className="agents-closed-clear" title="Dealt with: stop listing it" aria-label="Clear" onClick={() => closed.onClear(outcome)}>
-                ×
-              </button>
-            </div>
-          ))}
+          {closed.outcomes.map(closedRow)}
         </Section>
       )}
       {sections.working.length > 0 && (
@@ -112,6 +136,7 @@ export function AgentsView({
 
 /// Recent's head tells what it holds, as the limits set it.
 const RECENT_HINT = `Agents that went idle in the last ${RECENT_MS / 3_600_000} hours, ${RECENT_MAX} at most`;
+const ACTIVITY_HINT = "Every agent by when it last did something, latest first: at work now, then by when its status last changed";
 const OLDER_HINT = `Idle agents still open that went idle more than ${RECENT_MS / 3_600_000} hours ago, latest first, ${OLDER_MAX} at most`;
 
 function Section({

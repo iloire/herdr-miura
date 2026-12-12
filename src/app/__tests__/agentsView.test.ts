@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Agent, AgentStatus } from "../../protocol";
-import { busyPanes, loadSidebarView, OLDER_MAX, type PlacedAgent, RECENT_MAX, RECENT_MS, STAMP_MS, saveSidebarView, stampIdle, statusSections } from "../agentsView";
+import { activityAt, loadSidebarView, OLDER_MAX, type PlacedAgent, RECENT_MAX, RECENT_MS, STAMP_MS, saveSidebarView, stampChanges, statusKeys, statusSections } from "../agentsView";
 
 function memory(initial: string | null = null) {
   let value = initial;
@@ -39,18 +39,18 @@ const panes = (list: PlacedAgent[]) => list.map((entry) => entry.agent.pane_id);
 
 describe("sidebar view", () => {
   it("starts on the workspaces with finished agents folded", () => {
-    expect(loadSidebarView(memory())).toEqual({ view: "workspaces", doneFolded: true, loopsFolded: false, recentFolded: false, olderFolded: true });
+    expect(loadSidebarView(memory())).toEqual({ view: "workspaces", order: "status", doneFolded: true, loopsFolded: false, recentFolded: false, olderFolded: true });
   });
 
   it("remembers the view and the fold", () => {
     const storage = memory();
-    saveSidebarView({ view: "agents", doneFolded: false, loopsFolded: true, recentFolded: true, olderFolded: false }, storage);
-    expect(loadSidebarView(storage)).toEqual({ view: "agents", doneFolded: false, loopsFolded: true, recentFolded: true, olderFolded: false });
+    saveSidebarView({ view: "agents", order: "activity", doneFolded: false, loopsFolded: true, recentFolded: true, olderFolded: false }, storage);
+    expect(loadSidebarView(storage)).toEqual({ view: "agents", order: "activity", doneFolded: false, loopsFolded: true, recentFolded: true, olderFolded: false });
   });
 
   it("treats a stored value it cannot read as the default", () => {
-    expect(loadSidebarView(memory("not json"))).toEqual({ view: "workspaces", doneFolded: true, loopsFolded: false, recentFolded: false, olderFolded: true });
-    expect(loadSidebarView(memory('{"view":"tabs","doneFolded":1}'))).toEqual({ view: "workspaces", doneFolded: true, loopsFolded: false, recentFolded: false, olderFolded: true });
+    expect(loadSidebarView(memory("not json"))).toEqual({ view: "workspaces", order: "status", doneFolded: true, loopsFolded: false, recentFolded: false, olderFolded: true });
+    expect(loadSidebarView(memory('{"view":"tabs","doneFolded":1}'))).toEqual({ view: "workspaces", order: "status", doneFolded: true, loopsFolded: false, recentFolded: false, olderFolded: true });
   });
 });
 
@@ -122,20 +122,26 @@ describe("recent agents", () => {
     expect(statusSections(many, {}, RECENT_MS * 2).older).toHaveLength(OLDER_MAX);
   });
 
-  it("stamps an agent that was busy and is idle now", () => {
-    const busy = busyPanes([agent("a", "done"), agent("b", "working"), agent("c", "idle")]);
-    const next = stampIdle({}, "boot", busy, [agent("a", "idle"), agent("b", "working"), agent("c", "idle")], 50);
-    expect(next).toEqual({ boot: { a: 50 } });
+  it("stamps an agent whose status or run changed", () => {
+    const before = statusKeys([agent("a", "done"), agent("b", "working"), agent("c", "idle"), agent("d", "idle")]);
+    const now = [agent("a", "idle"), agent("b", "working"), agent("c", "idle"), { ...agent("d", "idle"), state_change_seq: 2 }, agent("new", "idle")];
+    expect(stampChanges({}, "boot", before, now, 50)).toEqual({ boot: { a: 50, d: 50 } });
   });
 
-  it("returns the same record when nothing goes idle", () => {
+  it("returns the same record when nothing changes", () => {
     const records = { boot: { a: 40 } };
-    expect(stampIdle(records, "boot", new Set(), [agent("a", "idle")], 50)).toBe(records);
+    expect(stampChanges(records, "boot", statusKeys([agent("a", "idle")]), [agent("a", "idle")], 50)).toBe(records);
   });
 
   it("drops stale stamps and gone panes of this boot, keeping other boots'", () => {
     const records = { boot: { a: 40, gone: 40, old: 0 }, other: { x: 45 } };
-    const next = stampIdle(records, "boot", new Set(), [agent("a", "idle"), agent("old", "idle")], STAMP_MS + 1);
+    const next = stampChanges(records, "boot", new Map(), [agent("a", "idle"), agent("old", "idle")], STAMP_MS + 1);
     expect(next).toEqual({ boot: { a: 40 }, other: { x: 45 } });
+  });
+
+  it("dates an agent at work now and the others by their last change", () => {
+    expect(activityAt(placed("w", "working"), { w: 5 }, 100)).toBe(100);
+    expect(activityAt(placed("d", "done"), { d: 5 }, 100)).toBe(5);
+    expect(activityAt(placed("i", "idle"), {}, 100)).toBe(0);
   });
 });

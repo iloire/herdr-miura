@@ -85,6 +85,14 @@ export const AttentionOrderIcon = () => (
   </Icon>
 );
 
+/// Agents by when they last did something.
+export const ActivityOrderIcon = () => (
+  <Icon>
+    <circle cx="8" cy="8" r="5.5" {...LINE} />
+    <path d="M8 5v3l2 1.5" {...LINE} />
+  </Icon>
+);
+
 /// A pinned tab.
 export const PinIcon = () => (
   <Icon>

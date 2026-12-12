@@ -29,6 +29,7 @@ import { GitAhead, GitBehind, GitChanged } from "./GitCounts";
 import { LandDialog, LandNote } from "./Land";
 import { LoopMark } from "./LoopMark";
 import {
+  ActivityOrderIcon,
   AttentionOrderIcon,
   CheckIcon,
   ChevronIcon,
@@ -144,7 +145,7 @@ export function Sidebar({
   const agents = snapshot ? agentsByWorkspace(snapshot) : new Map<string, Agent[]>();
   // The Agents tab: the same agents as the cards, by status, in the sidebar's
   // order, and the idle ones that worked lately.
-  const idleSince = useRecent(snapshot);
+  const changedAt = useRecent(snapshot);
   const placed: PlacedAgent[] = showAgents
     ? rows.flatMap(({ workspace }) =>
         (agents.get(workspace.workspace_id) ?? []).map((agent) => ({
@@ -155,7 +156,7 @@ export function Sidebar({
         })),
       )
     : [];
-  const statuses = statusSections(placed, idleSince);
+  const statuses = statusSections(placed, changedAt);
   const askingClosed = showAgents ? closedAsks.outcomes.length : 0;
   const [viewState, setViewState] = useState(loadSidebarView);
   const changeView = (change: (state: SidebarViewState) => SidebarViewState) =>
@@ -568,6 +569,17 @@ export function Sidebar({
         ) : (
           <span>Workspaces</span>
         )}
+        {view === "agents" && (
+          <button
+            className="icon-button sort-toggle agents-order"
+            title={viewState.order === "status" ? "By status. Click to list by last activity" : "By last activity. Click to list by status"}
+            aria-label={viewState.order === "status" ? "List by last activity" : "List by status"}
+            aria-pressed={viewState.order === "activity"}
+            onClick={() => changeView((state) => ({ ...state, order: state.order === "status" ? "activity" : "status" }))}
+          >
+            {viewState.order === "status" ? <AttentionOrderIcon /> : <ActivityOrderIcon />}
+          </button>
+        )}
         {view === "workspaces" && (
           <>
             <button
@@ -664,6 +676,9 @@ export function Sidebar({
         <AgentsView
           controller={controller}
           snapshot={snapshot}
+          order={viewState.order}
+          agents={placed}
+          changedAt={changedAt}
           sections={statuses}
           closed={closedAsks}
           doneFolded={viewState.doneFolded}

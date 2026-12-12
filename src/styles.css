@@ -217,7 +217,8 @@ body.resizing .drawer {
   padding: 0 6px;
 }
 
-.sidebar-search {
+.sidebar-search,
+.agents-order {
   margin-left: auto;
 }
 

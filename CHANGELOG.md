@@ -2,6 +2,12 @@
 
 Newest first. Times are UTC.
 
+## 2026-12-12 09:15 — The Agents tab lists by last activity
+
+A clock button in the Agents tab's head swaps the sections by status for one list of every agent, closed sessions' asks
+included, by when each last did something: those at work first, then by when their status last changed. The window now
+notes every status change, not only going idle, and keeps the choice with the rest of the sidebar's view.
+
 ## 2026-12-04 16:39 — A bare file name opens wherever it is in the checkout
 
 ⌘-clicking a file name an agent wrote without its folder, such as `towel-holder-back.png` for
