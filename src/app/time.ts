@@ -7,6 +7,11 @@ export function formatMinutes(minutes: number): string {
   return `${minutes}m`;
 }
 
+/// A span of milliseconds by its largest unit alone: `12m`, `5h`, `16d`.
+export function shortSpan(ms: number): string {
+  return formatSpan(ms).split(" ")[0];
+}
+
 /// A span of milliseconds as `<1m`, or in `formatMinutes`' terms.
 export function formatSpan(ms: number): string {
   const minutes = Math.floor(ms / 60_000);

@@ -10,8 +10,15 @@ const KEY = "sidebar-view";
 export type SidebarView = "workspaces" | "agents";
 
 /// How the Agents tab lists them: in sections by status, or in one list by
-/// when each last did something, latest first.
-export type AgentsOrder = "status" | "activity";
+/// when each last did something, latest first, or by the memory each holds.
+export type AgentsOrder = "status" | "activity" | "memory";
+
+/// The order a click on the head's button goes to. A remote host's processes
+/// are not scanned, so memory is passed over there.
+export function nextOrder(order: AgentsOrder, local: boolean): AgentsOrder {
+  if (order === "status") return "activity";
+  return order === "activity" && local ? "memory" : "status";
+}
 
 export interface SidebarViewState {
   view: SidebarView;
@@ -32,7 +39,7 @@ export function loadSidebarView(storage: Pick<Storage, "getItem"> | undefined = 
     const record = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
     return {
       view: record.view === "agents" ? "agents" : "workspaces",
-      order: record.order === "activity" ? "activity" : "status",
+      order: record.order === "activity" || record.order === "memory" ? record.order : "status",
       doneFolded: typeof record.doneFolded === "boolean" ? record.doneFolded : DEFAULT.doneFolded,
       loopsFolded: typeof record.loopsFolded === "boolean" ? record.loopsFolded : DEFAULT.loopsFolded,
       recentFolded: typeof record.recentFolded === "boolean" ? record.recentFolded : DEFAULT.recentFolded,
@@ -68,7 +75,7 @@ export interface StatusSections {
   loops: PlacedAgent[];
   /// Idle ones that worked lately, latest first: what was just marked seen.
   recent: PlacedAgent[];
-  /// The other idle agents still open, in the sidebar's order.
+  /// The other idle agents still open, latest first.
   older: PlacedAgent[];
 }
 
@@ -77,11 +84,13 @@ export interface StatusSections {
 /// whose status Herdr cannot tell goes with the working ones: it is not idle.
 /// Idle agents go to Recent while `idleSince` has them within the last
 /// `RECENT_MS`, latest first and `RECENT_MAX` at most; the other idle ones go
-/// to Older, latest first (those never seen going idle last), `OLDER_MAX` at most.
+/// to Older, all of them, by their last message in `messageAt`, latest first
+/// (those with no known time last).
 export function statusSections(
   agents: readonly PlacedAgent[],
   idleSince: ChangedAt = {},
   now = Date.now(),
+  messageAt: ChangedAt = {},
 ): StatusSections {
   const sections: StatusSections = { needsYou: [], working: [], done: [], loops: [], recent: [], older: [] };
   for (const placed of agents) {
@@ -98,16 +107,15 @@ export function statusSections(
   const recent = sections.recent.sort((a, b) => at(b) - at(a));
   sections.recent = recent.slice(0, RECENT_MAX);
   // A stable sort keeps the unstamped ones, oldest of all, in the sidebar's order.
-  const older = [...recent.slice(RECENT_MAX), ...sections.older].sort((a, b) => at(b) - at(a));
-  sections.older = older.slice(0, OLDER_MAX);
+  const last = (placed: PlacedAgent) => messageAt[placed.agent.pane_id] ?? at(placed);
+  sections.older = [...recent.slice(RECENT_MAX), ...sections.older].sort((a, b) => last(b) - last(a));
   return sections;
 }
 
 /// How long an agent stays in Recent once it goes idle, and how many it lists.
 export const RECENT_MS = 12 * 60 * 60_000;
 export const RECENT_MAX = 10;
-/// How many idle agents Older lists, and how long their stamps keep its order.
-export const OLDER_MAX = 20;
+/// How long a stamp is kept.
 export const STAMP_MS = 24 * 60 * 60_000;
 
 const RECENT_KEY = "recent-agents";

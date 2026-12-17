@@ -454,3 +454,33 @@ fn the_last_write_counts_a_subagents_file() {
     set(&agent, MINUTE - 300);
     assert_eq!(written(&fixture), Some(MINUTE));
 }
+
+#[test]
+fn the_last_message_is_a_prompt_or_a_response_whenever_the_file_was_touched() {
+    let fixture = fixture();
+    let cache = Cache::default();
+    let at = |cache: &Cache| read(cache, &fixture).unwrap().message_at;
+    append(
+        &fixture.transcript,
+        "{\"type\":\"mode\",\"timestamp\":\"2026-10-30T09:00:00.000Z\"}\n",
+    );
+    assert_eq!(at(&cache), None);
+    append(
+        &fixture.transcript,
+        &response("a", "2026-10-29T09:33:17.123Z", 1, 0, false),
+    );
+    assert_eq!(at(&cache), Some(MINUTE));
+    append(
+        &fixture.transcript,
+        "{\"type\":\"user\",\"origin\":{\"kind\":\"human\"},\"timestamp\":\"2026-10-29T09:34:05.000Z\",\"message\":{\"content\":\"go on\"}}\n",
+    );
+    assert_eq!(at(&cache), Some(MINUTE + 65));
+
+    let subagents = fixture.transcript.with_extension("").join("subagents");
+    std::fs::create_dir_all(&subagents).unwrap();
+    append(
+        &subagents.join("agent-a.jsonl"),
+        &response("b", "2026-10-29T09:40:00.000Z", 1, 0, true),
+    );
+    assert_eq!(at(&cache), Some(MINUTE + 420));
+}

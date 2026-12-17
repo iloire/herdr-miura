@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { agentCountsByTab, agentRowName, attentionRows, needsYouNote, shownStatus, verifiedDone, wantsYou } from "../app/attention";
 import type { Controller } from "../app/controller";
 import type { ListeningPort } from "../app/ports";
@@ -11,17 +11,20 @@ import { StatusMark } from "./StatusMark";
 
 /// An agent on a workspace card: its status, then its name, and why it wants
 /// you if it does. A click goes to its tab. Given `place`, its workspace, the
-/// row names that instead of its status: the Agents tab lists by status.
+/// row names that instead of its status: the Agents tab lists by status. Given
+/// `figures` too, the workspace is on hover and they take its place.
 export function AgentRow({
   controller,
   snapshot,
   agent,
   place,
+  figures,
 }: {
   controller: Controller;
   snapshot: Snapshot;
   agent: Agent;
   place?: { label: string; hue: string };
+  figures?: ReactNode;
 }) {
   const name = agentRowName(agent, snapshot.tabs, agentCountsByTab(snapshot));
   const status = shownStatus(agent);
@@ -36,13 +39,13 @@ export function AgentRow({
     >
       <StatusMark status={status} verified={verifiedDone(agent)} note={note} />
       <span className="card-row-name">{name}</span>
-      {place ? (
+      {figures ?? (place ? (
         <span className="card-row-note card-row-place" style={{ "--hue": place.hue } as CSSProperties}>
           {place.label}
         </span>
       ) : (
         wantsYou(agent) && <span className="card-row-note">{status === "blocked" ? "Needs you" : verifiedDone(agent) ? "Nothing left" : "Done"}</span>
-      )}
+      ))}
     </button>
   );
 }

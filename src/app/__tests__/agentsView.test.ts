@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Agent, AgentStatus } from "../../protocol";
-import { activityAt, loadSidebarView, OLDER_MAX, type PlacedAgent, RECENT_MAX, RECENT_MS, STAMP_MS, saveSidebarView, stampChanges, statusKeys, statusSections } from "../agentsView";
+import { activityAt, loadSidebarView, nextOrder, type PlacedAgent, RECENT_MAX, RECENT_MS, STAMP_MS, saveSidebarView, stampChanges, statusKeys, statusSections } from "../agentsView";
 
 function memory(initial: string | null = null) {
   let value = initial;
@@ -117,9 +117,18 @@ describe("recent agents", () => {
     expect(panes(sections.older)).toEqual(["p2", "p1", "p0", "unseen"]);
   });
 
-  it("lists in Older the rest, up to a limit", () => {
-    const many = Array.from({ length: OLDER_MAX + 3 }, (_, i) => placed(`p${i}`, "idle"));
-    expect(statusSections(many, {}, RECENT_MS * 2).older).toHaveLength(OLDER_MAX);
+  it("lists in Older all the rest, by their last message", () => {
+    const many = Array.from({ length: 40 }, (_, i) => placed(`p${i}`, "idle"));
+    const messages = Object.fromEntries(many.map((entry, i) => [entry.agent.pane_id, i + 1]));
+    const { older } = statusSections([placed("unknown", "idle"), ...many], {}, RECENT_MS * 2, messages);
+    expect(older).toHaveLength(41);
+    expect(panes(older).slice(0, 2)).toEqual(["p39", "p38"]);
+    expect(panes(older).at(-1)).toBe("unknown");
+  });
+
+  it("steps through the orders, without memory on a remote host", () => {
+    expect([nextOrder("status", true), nextOrder("activity", true), nextOrder("memory", true)]).toEqual(["activity", "memory", "status"]);
+    expect(nextOrder("activity", false)).toBe("status");
   });
 
   it("stamps an agent whose status or run changed", () => {

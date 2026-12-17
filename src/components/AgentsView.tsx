@@ -1,7 +1,11 @@
 import type { CSSProperties, ReactNode } from "react";
-import { type AgentsOrder, activityAt, type ChangedAt, OLDER_MAX, type PlacedAgent, RECENT_MAX, RECENT_MS, type StatusSections } from "../app/agentsView";
+import { type AgentsOrder, activityAt, type ChangedAt, type PlacedAgent, RECENT_MAX, RECENT_MS, type StatusSections } from "../app/agentsView";
+import { agentToken } from "../app/attention";
 import type { Controller } from "../app/controller";
 import { type Outcome, repoName } from "../app/ledger";
+import { formatBytes, type PaneMemory } from "../app/memory";
+import { agentBytes, isOldAndHeavy, unfinishedNote } from "../app/oldSessions";
+import { formatMoment, shortSpan } from "../app/time";
 import type { Snapshot } from "../protocol";
 import { AgentRow } from "./CardDetails";
 import { ChevronIcon } from "./icons";
@@ -21,13 +25,17 @@ export interface ClosedAsks {
 /// line, then the `/loop` sessions, which never stop, then the ones seen lately, so a task marked seen is not lost, then
 /// the older idle ones, folded at first. A row
 /// names its workspace and goes to the agent's tab. By activity instead, one
-/// list of them all, closed sessions' asks too, by when each last did something.
+/// list of them all, closed sessions' asks too, by when each last did something,
+/// or by memory, the heaviest first. That list and Older give each row's idle
+/// time and memory instead of its workspace.
 export function AgentsView({
   controller,
   snapshot,
   order,
   agents,
   changedAt,
+  messageAt,
+  memory,
   sections,
   closed,
   doneFolded,
@@ -45,6 +53,10 @@ export function AgentsView({
   /// Every agent, in the sidebar's order, for the list by activity.
   agents: readonly PlacedAgent[];
   changedAt: ChangedAt;
+  /// When each agent's last message was, by pane.
+  messageAt: ChangedAt;
+  /// Each pane's processes; empty on a remote host.
+  memory: PaneMemory;
   sections: StatusSections;
   closed: ClosedAsks;
   doneFolded: boolean;
@@ -56,8 +68,27 @@ export function AgentsView({
   olderFolded: boolean;
   onFoldOlder: (folded: boolean) => void;
 }) {
+  const now = Date.now();
   const row = (placed: PlacedAgent) => (
     <AgentRow key={placed.agent.pane_id} controller={controller} snapshot={snapshot} agent={placed.agent} place={placed} />
+  );
+  const bytesOf = (placed: PlacedAgent) => agentBytes(placed.agent, memory);
+  const figuresRow = (placed: PlacedAgent) => (
+    <AgentRow
+      key={placed.agent.pane_id}
+      controller={controller}
+      snapshot={snapshot}
+      agent={placed.agent}
+      place={placed}
+      figures={
+        <AgentFigures
+          messageAt={messageAt[placed.agent.pane_id]}
+          bytes={bytesOf(placed)}
+          unfinished={unfinishedNote(agentToken(placed.agent, "attn_outcome"))}
+          now={now}
+        />
+      }
+    />
   );
   const closedRow = (outcome: Outcome) => (
     <div key={outcome.id} className="agents-closed-row">
@@ -80,7 +111,6 @@ export function AgentsView({
   );
   if (order === "activity") {
     if (agents.length + closed.outcomes.length === 0) return <p className="empty">No agent is open.</p>;
-    const now = Date.now();
     const listed = [
       ...agents.map((placed) => ({ at: activityAt(placed, changedAt, now), row: () => row(placed) })),
       ...closed.outcomes.map((outcome) => ({ at: outcome.time, row: () => closedRow(outcome) })),
@@ -89,6 +119,17 @@ export function AgentsView({
       <div className="agents-view">
         <Section name="By activity" count={listed.length} kind="activity" hint={ACTIVITY_HINT}>
           {listed.map((entry) => entry.row())}
+        </Section>
+      </div>
+    );
+  }
+  if (order === "memory") {
+    if (agents.length === 0) return <p className="empty">No agent is open.</p>;
+    const listed = [...agents].sort((a, b) => bytesOf(b) - bytesOf(a));
+    return (
+      <div className="agents-view">
+        <Section name="By memory" count={listed.length} total={sum(listed.map(bytesOf))} kind="memory" hint={MEMORY_HINT}>
+          {listed.map(figuresRow)}
         </Section>
       </div>
     );
@@ -126,22 +167,44 @@ export function AgentsView({
         </Section>
       )}
       {sections.older.length > 0 && (
-        <Section name="Older" count={sections.older.length} kind="older" hint={OLDER_HINT} folded={olderFolded} onFold={onFoldOlder}>
-          {sections.older.map(row)}
+        <Section name="Older" count={sections.older.length} total={sum(sections.older.map(bytesOf))} kind="older" hint={OLDER_HINT} folded={olderFolded} onFold={onFoldOlder}>
+          {sections.older.map(figuresRow)}
         </Section>
       )}
     </div>
   );
 }
 
+const sum = (figures: number[]) => figures.reduce((total, figure) => total + figure, 0);
+
+/// How long an agent has been idle and what it holds, amber when both are a
+/// lot, with a flag when it left work open.
+function AgentFigures({ messageAt, bytes, unfinished, now }: { messageAt: number | undefined; bytes: number; unfinished: string | null; now: number }) {
+  return (
+    <span className={`card-row-note agent-figures ${isOldAndHeavy(messageAt, bytes, now) ? "old-heavy" : ""}`}>
+      {unfinished && (
+        <span className="agent-unfinished" title={unfinished}>
+          ⚑
+        </span>
+      )}
+      <span className="agent-idle" title={messageAt === undefined ? undefined : `Last message ${formatMoment(messageAt)}`}>
+        {messageAt === undefined ? "" : shortSpan(now - messageAt)}
+      </span>
+      <span className="agent-bytes">{bytes > 0 ? formatBytes(bytes) : ""}</span>
+    </span>
+  );
+}
+
 /// Recent's head tells what it holds, as the limits set it.
 const RECENT_HINT = `Agents that went idle in the last ${RECENT_MS / 3_600_000} hours, ${RECENT_MAX} at most`;
 const ACTIVITY_HINT = "Every agent by when it last did something, latest first: at work now, then by when its status last changed";
-const OLDER_HINT = `Idle agents still open that went idle more than ${RECENT_MS / 3_600_000} hours ago, latest first, ${OLDER_MAX} at most`;
+const OLDER_HINT = `Idle agents still open that went idle more than ${RECENT_MS / 3_600_000} hours ago, latest first, with the time since their last message and the memory they hold`;
+const MEMORY_HINT = "Every agent by the memory its pane's processes hold, most first, with the time since its last message";
 
 function Section({
   name,
   count,
+  total = 0,
   kind,
   hint,
   folded = false,
@@ -150,6 +213,8 @@ function Section({
 }: {
   name: string;
   count: number;
+  /// The memory its agents hold together; 0 says nothing.
+  total?: number;
   kind: string;
   /// Said on hover over the head, before what a click does.
   hint?: string;
@@ -157,18 +222,19 @@ function Section({
   onFold?: (folded: boolean) => void;
   children: ReactNode;
 }) {
+  const counted = total > 0 ? `${count} · ${formatBytes(total)}` : count;
   return (
     <section className={`agents-status agents-${kind}`} aria-label={name}>
       {onFold ? (
         <button className="group-toggle agents-status-head" aria-expanded={!folded} title={`${hint ? `${hint}\n` : ""}${folded ? "Show" : "Hide"} ${name.toLowerCase()}`} onClick={() => onFold(!folded)}>
           <ChevronIcon />
           <span>
-            {name} <span className="agents-count">{count}</span>
+            {name} <span className="agents-count">{counted}</span>
           </span>
         </button>
       ) : (
         <h3 className="agents-status-head" title={hint}>
-          {name} <span className="agents-count">{count}</span>
+          {name} <span className="agents-count">{counted}</span>
         </h3>
       )}
       {!folded && <div className="agents-rows">{children}</div>}

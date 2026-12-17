@@ -4264,6 +4264,29 @@ button.agents-status-head {
   white-space: nowrap;
 }
 
+/* How long an agent has been idle and what it holds, in columns down the list;
+   amber when both are a lot. */
+.agent-figures {
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-idle {
+  min-width: 3ch;
+  text-align: right;
+}
+
+.agent-bytes {
+  min-width: 6ch;
+  text-align: right;
+}
+
+.agent-figures.old-heavy .agent-idle,
+.agent-figures.old-heavy .agent-bytes,
+.agent-unfinished {
+  color: var(--lantern);
+}
+
 .team {
   border-top: 1px solid var(--rule);
   margin-top: 8px;

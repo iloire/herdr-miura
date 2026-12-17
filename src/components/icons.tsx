@@ -93,6 +93,13 @@ export const ActivityOrderIcon = () => (
   </Icon>
 );
 
+/// Agents by the memory they hold: a chip.
+export const MemoryOrderIcon = () => (
+  <Icon>
+    <path d="M4.5 4.5h7v7h-7Z M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14" {...LINE} />
+  </Icon>
+);
+
 /// A pinned tab.
 export const PinIcon = () => (
   <Icon>

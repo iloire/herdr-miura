@@ -98,6 +98,10 @@ pub struct SessionUsage {
     /// When its transcript or a subagent's last changed, in Unix seconds. A
     /// session busy in a subagent leaves its own file alone.
     pub written_at: Option<i64>,
+    /// When its last message was, a subagent's included, in Unix seconds and to
+    /// the minute for a response. Unlike `written_at` nothing else moves it:
+    /// Claude Code also touches the transcripts of sessions long idle.
+    pub message_at: Option<i64>,
     /// When it began: its transcript's first timestamp, in Unix seconds.
     pub started_at: Option<i64>,
     /// Its latest prompt, cut to [`MAX_PROMPT_CHARS`].
@@ -130,6 +134,8 @@ struct FileState {
     context: u64,
     /// See [`SessionUsage::started_at`].
     started_at: Option<i64>,
+    /// See [`SessionUsage::message_at`].
+    message_at: Option<i64>,
     /// Where it started: the session may `cd` into a subfolder later.
     cwd: Option<String>,
     /// The latest prompt typed or pasted into it.
@@ -184,6 +190,8 @@ impl FileState {
             && let Some(prompt) = prompt(&value)
         {
             self.prompt = Some(prompt);
+            let at = value.get("timestamp").and_then(Value::as_str);
+            self.message_at = self.message_at.max(at.and_then(unix_seconds));
         }
         // Most lines are not responses; skip them before parsing.
         if !contains(line, b"\"usage\"") {
@@ -195,6 +203,7 @@ impl FileState {
         let Some(response) = Response::read(&value) else {
             return;
         };
+        self.message_at = self.message_at.max(Some(response.minute));
         if self.cwd.is_none() {
             self.cwd = value.get("cwd").and_then(Value::as_str).map(str::to_owned);
         }
@@ -552,6 +561,7 @@ fn session(
     main.update(transcript).ok()?;
     let (model, context, prompt) = (main.model.clone(), main.context, main.prompt.clone());
     let started_at = main.started_at;
+    let mut message_at = main.message_at;
     let cwds = main.cwds.clone();
     let edited = main.edited.clone();
     let mut minutes = main.minutes.clone();
@@ -560,6 +570,7 @@ fn session(
         written = written.max(written_at(&path));
         let state = files.entry(path.clone()).or_default();
         if state.update(&path).is_ok() {
+            message_at = message_at.max(state.message_at);
             for (at, tokens) in &state.minutes {
                 minutes.entry(*at).or_default().add(*tokens);
             }
@@ -578,6 +589,7 @@ fn session(
             })
             .collect(),
         written_at: written,
+        message_at,
         started_at,
         prompt,
         cwds,

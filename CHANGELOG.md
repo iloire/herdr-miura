@@ -2,6 +2,14 @@
 
 Newest first. Times are UTC.
 
+## 2026-12-17 11:42 — The Agents tab shows which sessions are old and heavy
+
+Each row under Older gives the time since the session's last message and the memory its processes hold, in amber once
+it is 3 days idle and holds 200 MB, with a ⚑ when it left work open (hover says what). Its workspace moves to the
+hover. Older's heading adds up the memory, and lists every idle agent: it stopped at 20 and hid the oldest. The button
+in the tab's head has a third order, by memory. The time comes from the transcript's last message, also in the tab
+header's "active … ago": Claude Code touches the files of sessions long idle, which made them look recent.
+
 ## 2026-12-12 09:15 — The Agents tab lists by last activity
 
 A clock button in the Agents tab's head swaps the sections by status for one list of every agent, closed sessions' asks

@@ -32,6 +32,8 @@ export interface SessionUsage {
   minutes: Minute[];
   /// When its transcript or a subagent's last changed, in Unix seconds.
   written_at: number | null;
+  /// When its last message was, a subagent's included, in Unix seconds.
+  message_at: number | null;
   /// When it began, in Unix seconds.
   started_at: number | null;
   /// Its latest prompt, the start of it when long.
@@ -201,18 +203,18 @@ export function startedTitle(started: number, now: number): string {
   return `Started ${formatMoment(started)}, ${formatSpan(now - started)} ago`;
 }
 
-/// How long ago an idle session last wrote to its transcript: `3h 12m`, or
+/// How long ago an idle session's last message was: `3h 12m`, or
 /// null while it works, as then it is active now and `quietAge` covers a stall.
 /// Unlike the status age it survives an app restart, the transcript being on disk.
 /// Milliseconds in.
-export function lastActiveAge(writtenAt: number | null, working: boolean, now: number): string | null {
-  if (working || writtenAt === null) return null;
-  return formatSpan(now - writtenAt);
+export function lastActiveAge(messageAt: number | null, working: boolean, now: number): string | null {
+  if (working || messageAt === null) return null;
+  return formatSpan(now - messageAt);
 }
 
 /// The last activity's tooltip: `Last active Oct 29, 9:14 AM, 3d 2h ago`.
-export function lastActiveTitle(writtenAt: number, now: number): string {
-  return `Last active ${formatMoment(writtenAt)}, ${formatSpan(now - writtenAt)} ago: when its transcript was last written`;
+export function lastActiveTitle(messageAt: number, now: number): string {
+  return `Last active ${formatMoment(messageAt)}, ${formatSpan(now - messageAt)} ago: its last message`;
 }
 
 /// `950`, `14k`, `1.8M`.

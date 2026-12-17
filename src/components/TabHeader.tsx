@@ -300,8 +300,8 @@ function AgentFacts({
             ))}
         </span>
         {usage?.started_at != null && <Started at={usage.started_at * 1000} now={now * 1000} />}
-        {usage?.written_at != null && (
-          <LastActive at={usage.written_at * 1000} working={agent.agent_status === "working"} now={now * 1000} />
+        {usage?.message_at != null && (
+          <LastActive at={usage.message_at * 1000} working={agent.agent_status === "working"} now={now * 1000} />
         )}
         {age && (
           <span className={`tab-fact age-${agent.agent_status}`} title={AGE_TITLE}>

@@ -4,7 +4,7 @@ import { workspaceDirectory } from "../changes/counts";
 import { agentRefusal, type Land, type LandStore, landing } from "../changes/land";
 import { type Queue, workspaceFolder } from "../app/queue";
 import { agentsByWorkspace, cardAgents, cardWantsOpen, loopTags, unseenDone, workspaceMarks } from "../app/attention";
-import { loadSidebarView, type PlacedAgent, saveSidebarView, type SidebarViewState, statusSections } from "../app/agentsView";
+import { type AgentsOrder, loadSidebarView, nextOrder, type PlacedAgent, saveSidebarView, type SidebarViewState, statusSections } from "../app/agentsView";
 import { hasGitLine, shownBranch } from "../app/gitLine";
 import { colorKey, type HueSlot, workspaceHue } from "../app/hue";
 import { pinKey, pinnedByWorkspace } from "../app/pins";
@@ -17,7 +17,9 @@ import { groupNames, groupSections, loadCollapsed, renameGroup, saveCollapsed, w
 import { filterTerms, matchesTerms, workspaceText } from "../app/workspaceFilter";
 import { dropSlot, loadSort, moveIndex, saveSort, sortWorkspaces, type WorkspaceSort } from "../app/workspaceOrder";
 import type { MemoryScope, PaneMemory } from "../app/memory";
+import { messageTimes } from "../app/oldSessions";
 import type { ListeningPort } from "../app/ports";
+import type { SessionUsage } from "../app/sessionUsage";
 import type { Worktree } from "../changes/worktrees";
 import type { Agent, AgentStatus, Snapshot, Tab, Workspace } from "../protocol";
 import { AgentsView, type ClosedAsks } from "./AgentsView";
@@ -35,6 +37,7 @@ import {
   ChevronIcon,
   FolderIcon,
   HandOrderIcon,
+  MemoryOrderIcon,
   PinIcon,
   QueueIcon,
   RenameIcon,
@@ -54,6 +57,8 @@ const NO_LANDS: ReadonlyMap<string, Land> = new Map();
 const noLands = () => NO_LANDS;
 const noSubscription = () => () => {};
 
+const ORDER_NAMES: Record<AgentsOrder, string> = { status: "status", activity: "last activity", memory: "memory" };
+
 export function Sidebar({
   controller,
   title,
@@ -67,6 +72,7 @@ export function Sidebar({
   pins,
   ports,
   memory,
+  usages,
   onOpenMemory,
   rootOf,
   lands,
@@ -103,6 +109,8 @@ export function Sidebar({
   ports: Map<string, ListeningPort[]>;
   /// Each pane's processes and the memory they hold.
   memory: PaneMemory;
+  /// Each Claude session's use, by its id, for when its last message was.
+  usages: ReadonlyMap<string, SessionUsage | null>;
   /// Lists a workspace's processes, largest first.
   onOpenMemory: (scope: MemoryScope) => void;
   /// A workspace's fixed root; null when it has none yet or on a remote host.
@@ -156,7 +164,11 @@ export function Sidebar({
         })),
       )
     : [];
-  const statuses = statusSections(placed, changedAt);
+  const messageAt = messageTimes(snapshot?.agents ?? [], usages);
+  // A change this window saw tells more than the last message: marking an agent
+  // seen counts. The message covers what happened before the window opened.
+  const activeAt = { ...messageAt, ...changedAt };
+  const statuses = statusSections(placed, activeAt, Date.now(), messageAt);
   const askingClosed = showAgents ? closedAsks.outcomes.length : 0;
   const [viewState, setViewState] = useState(loadSidebarView);
   const changeView = (change: (state: SidebarViewState) => SidebarViewState) =>
@@ -167,6 +179,9 @@ export function Sidebar({
     });
   const showView = (next: SidebarViewState["view"]) => changeView((state) => ({ ...state, view: next }));
   const view = showAgents ? viewState.view : "workspaces";
+  const onThisMac = lands !== null;
+  const order = viewState.order === "memory" && !onThisMac ? "status" : viewState.order;
+  const orderNext = nextOrder(order, onThisMac);
   const needsYouCount = statuses.needsYou.length + askingClosed;
   // Groups by hand only: sorting by attention answers "what needs me", so the list goes flat.
   const groupOf = sort === "manual" ? workspaceGroups(rows, rootOf, groups) : new Map<string, string>();
@@ -572,12 +587,12 @@ export function Sidebar({
         {view === "agents" && (
           <button
             className="icon-button sort-toggle agents-order"
-            title={viewState.order === "status" ? "By status. Click to list by last activity" : "By last activity. Click to list by status"}
-            aria-label={viewState.order === "status" ? "List by last activity" : "List by status"}
-            aria-pressed={viewState.order === "activity"}
-            onClick={() => changeView((state) => ({ ...state, order: state.order === "status" ? "activity" : "status" }))}
+            title={`By ${ORDER_NAMES[order]}. Click to list by ${ORDER_NAMES[orderNext]}`}
+            aria-label={`List by ${ORDER_NAMES[orderNext]}`}
+            aria-pressed={order !== "status"}
+            onClick={() => changeView((state) => ({ ...state, order: orderNext }))}
           >
-            {viewState.order === "status" ? <AttentionOrderIcon /> : <ActivityOrderIcon />}
+            {order === "status" ? <AttentionOrderIcon /> : order === "activity" ? <ActivityOrderIcon /> : <MemoryOrderIcon />}
           </button>
         )}
         {view === "workspaces" && (
@@ -676,9 +691,11 @@ export function Sidebar({
         <AgentsView
           controller={controller}
           snapshot={snapshot}
-          order={viewState.order}
+          order={order}
           agents={placed}
-          changedAt={changedAt}
+          changedAt={activeAt}
+          messageAt={messageAt}
+          memory={memory}
           sections={statuses}
           closed={closedAsks}
           doneFolded={viewState.doneFolded}
