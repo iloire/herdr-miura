@@ -4264,6 +4264,65 @@ button.agents-status-head {
   white-space: nowrap;
 }
 
+/* A head that folds with a button of its own beside it. */
+.agents-status-line {
+  display: flex;
+  align-items: center;
+}
+
+.agents-clean-up {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: calc(11px * var(--ui-scale));
+}
+
+.agents-clean-up:hover,
+.agents-clean-up:focus-visible {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+}
+
+/* The Clean up dialog: the Memory dialog's rows, each with a tick. */
+.memory-row.clean-up-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  cursor: pointer;
+}
+
+.clean-up-row .agent-figures {
+  gap: 12px;
+  font-size: calc(12px * var(--ui-scale));
+}
+
+.clean-up-left {
+  color: var(--lantern);
+}
+
+.clean-up-foot {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 20px 16px 28px;
+  border-top: 1px solid var(--rule);
+}
+
+.clean-up-foot p {
+  flex: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(12px * var(--ui-scale));
+}
+
+.clean-up-foot strong {
+  color: var(--lantern);
+  font-weight: 500;
+}
+
+.clean-up-foot .host-key-actions {
+  flex: none;
+}
+
 /* How long an agent has been idle and what it holds, in columns down the list;
    amber when both are a lot. */
 .agent-figures {

@@ -46,6 +46,7 @@ export function AgentsView({
   onFoldRecent,
   olderFolded,
   onFoldOlder,
+  onCleanUp,
 }: {
   controller: Controller;
   snapshot: Snapshot;
@@ -67,6 +68,9 @@ export function AgentsView({
   onFoldRecent: (folded: boolean) => void;
   olderFolded: boolean;
   onFoldOlder: (folded: boolean) => void;
+  /// Opens the Clean up dialog on the older ones; null on a remote host, whose
+  /// closed sessions cannot be resumed from here.
+  onCleanUp: (() => void) | null;
 }) {
   const now = Date.now();
   const row = (placed: PlacedAgent) => (
@@ -167,7 +171,22 @@ export function AgentsView({
         </Section>
       )}
       {sections.older.length > 0 && (
-        <Section name="Older" count={sections.older.length} total={sum(sections.older.map(bytesOf))} kind="older" hint={OLDER_HINT} folded={olderFolded} onFold={onFoldOlder}>
+        <Section
+          name="Older"
+          count={sections.older.length}
+          total={sum(sections.older.map(bytesOf))}
+          kind="older"
+          hint={OLDER_HINT}
+          folded={olderFolded}
+          onFold={onFoldOlder}
+          action={
+            onCleanUp && (
+              <button className="agents-clean-up" title="Choose old sessions to close, to free their memory" onClick={onCleanUp}>
+                Clean up…
+              </button>
+            )
+          }
+        >
           {sections.older.map(figuresRow)}
         </Section>
       )}
@@ -209,6 +228,7 @@ function Section({
   hint,
   folded = false,
   onFold,
+  action,
   children,
 }: {
   name: string;
@@ -220,18 +240,23 @@ function Section({
   hint?: string;
   folded?: boolean;
   onFold?: (folded: boolean) => void;
+  /// A button beside a head that folds.
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const counted = total > 0 ? `${count} · ${formatBytes(total)}` : count;
   return (
     <section className={`agents-status agents-${kind}`} aria-label={name}>
       {onFold ? (
-        <button className="group-toggle agents-status-head" aria-expanded={!folded} title={`${hint ? `${hint}\n` : ""}${folded ? "Show" : "Hide"} ${name.toLowerCase()}`} onClick={() => onFold(!folded)}>
-          <ChevronIcon />
-          <span>
-            {name} <span className="agents-count">{counted}</span>
-          </span>
-        </button>
+        <div className="agents-status-line">
+          <button className="group-toggle agents-status-head" aria-expanded={!folded} title={`${hint ? `${hint}\n` : ""}${folded ? "Show" : "Hide"} ${name.toLowerCase()}`} onClick={() => onFold(!folded)}>
+            <ChevronIcon />
+            <span>
+              {name} <span className="agents-count">{counted}</span>
+            </span>
+          </button>
+          {action}
+        </div>
       ) : (
         <h3 className="agents-status-head" title={hint}>
           {name} <span className="agents-count">{counted}</span>

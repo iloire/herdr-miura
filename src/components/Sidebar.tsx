@@ -6,6 +6,7 @@ import { type Queue, workspaceFolder } from "../app/queue";
 import { agentsByWorkspace, cardAgents, cardWantsOpen, loopTags, unseenDone, workspaceMarks } from "../app/attention";
 import { type AgentsOrder, loadSidebarView, nextOrder, type PlacedAgent, saveSidebarView, type SidebarViewState, statusSections } from "../app/agentsView";
 import { hasGitLine, shownBranch } from "../app/gitLine";
+import { cleanUpRows, closeTargets } from "../app/cleanUp";
 import { colorKey, type HueSlot, workspaceHue } from "../app/hue";
 import { pinKey, pinnedByWorkspace } from "../app/pins";
 import { cardOpen, hasChevron, loadOpenCards, saveOpenCards, toggleCard } from "../app/openCards";
@@ -24,6 +25,7 @@ import type { Worktree } from "../changes/worktrees";
 import type { Agent, AgentStatus, Snapshot, Tab, Workspace } from "../protocol";
 import { AgentsView, type ClosedAsks } from "./AgentsView";
 import { AttentionRows, CardDetails, type LandAction } from "./CardDetails";
+import { CleanUpDialog } from "./CleanUpDialog";
 import { colorSwatches } from "./colorSwatches";
 import { ContextMenu, type MenuAt, type MenuItem } from "./ContextMenu";
 import { folderMenu } from "./folderMenu";
@@ -171,6 +173,7 @@ export function Sidebar({
   const statuses = statusSections(placed, activeAt, Date.now(), messageAt);
   const askingClosed = showAgents ? closedAsks.outcomes.length : 0;
   const [viewState, setViewState] = useState(loadSidebarView);
+  const [cleaningUp, setCleaningUp] = useState(false);
   const changeView = (change: (state: SidebarViewState) => SidebarViewState) =>
     setViewState((state) => {
       const next = change(state);
@@ -706,6 +709,24 @@ export function Sidebar({
           onFoldRecent={(recentFolded) => changeView((state) => ({ ...state, recentFolded }))}
           olderFolded={viewState.olderFolded}
           onFoldOlder={(olderFolded) => changeView((state) => ({ ...state, olderFolded }))}
+          onCleanUp={onThisMac ? () => setCleaningUp(true) : null}
+        />
+      )}
+      {snapshot && cleaningUp && (
+        <CleanUpDialog
+          rows={cleanUpRows(statuses.older, messageAt, memory, ports)}
+          snapshot={snapshot}
+          onCloseSessions={(panes) => {
+            const going = closeTargets(panes, snapshot);
+            for (const tab_id of going.tabs) controller.request("tab.close", { tab_id });
+            for (const pane_id of going.panes) controller.request("pane.close", { pane_id });
+            setCleaningUp(false);
+            controller.focusTerminal();
+          }}
+          onClose={() => {
+            setCleaningUp(false);
+            controller.focusTerminal();
+          }}
         />
       )}
       {snapshot && focused && focusedFolder && (

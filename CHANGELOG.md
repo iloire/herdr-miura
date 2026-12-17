@@ -2,6 +2,14 @@
 
 Newest first. Times are UTC.
 
+## 2026-12-17 11:44 — Clean up closes old sessions in one go
+
+**Clean up…**, beside Older in the Agents tab, lists the older idle sessions, longest idle first, each with how it ended,
+its idle time and its memory. Tick the ones to close; the button says how much memory that frees. Those verified done
+start ticked; one that left work open, never said how it ended or serves a port does not. Loops, working agents and ones
+waiting on you are never listed, and a session that starts working while the dialog is open leaves it. It warns when a
+workspace would lose its last tab, which closes it. Closed sessions can be resumed from the Sessions panel. This Mac only.
+
 ## 2026-12-17 11:42 — The Agents tab shows which sessions are old and heavy
 
 Each row under Older gives the time since the session's last message and the memory its processes hold, in amber once
