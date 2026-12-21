@@ -2,10 +2,11 @@
 
 Newest first. Times are UTC.
 
-## 2026-12-21 20:32 — Sessions panel keeps All in a workspace with no sessions
+## 2026-12-21 20:50 — Sessions panel has a This workspace / All workspaces switch
 
-A workspace without sessions showed only "No Claude sessions in this workspace yet", with no search box and no All
-button, so there was no way from there to every workspace's sessions. The box and both buttons now always show.
+The way to every workspace's sessions was a small All button beside the search box, and a workspace with no sessions
+of its own hid it along with the box. A switch above the search now says whose sessions are listed, This workspace or
+All workspaces, and always shows; the search box names what it searches.
 
 ## 2026-12-17 11:44 — Clean up closes old sessions in one go
 

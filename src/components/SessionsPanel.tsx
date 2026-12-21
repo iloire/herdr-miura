@@ -267,15 +267,23 @@ export function SessionsPanel({
       ? "No unfinished sessions."
       : all
         ? "No Claude sessions yet."
-        : "No Claude sessions in this workspace yet. All lists every workspace's.";
+        : "No Claude sessions in this workspace yet. All workspaces, above, lists the others'.";
   return (
     <aside className="changes sessions-panel" aria-label="Sessions" style={{ "--hue": hue } as CSSProperties}>
       <header className="changes-head queue-head">{head}</header>
       {failed && <div className="queue-banner" role="status">{failed}</div>}
+      <div className="segmented sessions-scope" role="radiogroup" aria-label="Whose sessions">
+        <button role="radio" aria-checked={!all} title="Only this workspace's sessions" onClick={() => setAll(false)}>
+          This workspace
+        </button>
+        <button role="radio" aria-checked={all} title="Every workspace's sessions" onClick={() => setAll(true)}>
+          All workspaces
+        </button>
+      </div>
       <div className="files-filter sessions-filter">
         <input
           type="search"
-          placeholder="Search sessions"
+          placeholder={all ? "Search every workspace's sessions" : `Search ${workspace.label}'s sessions`}
           title="Every word must be in its name, title, first or last prompt, branch, folder or commits"
           aria-label="Search sessions"
           spellCheck={false}
@@ -299,14 +307,6 @@ export function SessionsPanel({
           onClick={() => setUnfinished(!unfinished)}
         >
           Unfinished
-        </button>
-        <button
-          className="files-ignored"
-          aria-pressed={all}
-          title={all ? "Show this workspace's sessions" : "Show and search every workspace's sessions"}
-          onClick={() => setAll(!all)}
-        >
-          All
         </button>
       </div>
       {sessions && shown.length === 0 && <p className="empty">{none}</p>}

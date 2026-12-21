@@ -7535,6 +7535,16 @@ button.agents-status-head {
   align-items: center;
 }
 
+/* This workspace or all of them: the list's scope, above its search. */
+.sessions-scope {
+  display: flex;
+  margin: 8px 10px 2px;
+}
+
+.sessions-scope button {
+  flex: 1;
+}
+
 .sessions-filter input {
   flex: 1;
   min-width: 0;
