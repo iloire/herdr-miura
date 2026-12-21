@@ -261,57 +261,55 @@ export function SessionsPanel({
       </section>
     );
 
-  const empty = sessions?.length === 0 && !query.trim() && !all;
+  const none = query.trim()
+    ? `No session holds “${query.trim()}”.`
+    : unfinished
+      ? "No unfinished sessions."
+      : all
+        ? "No Claude sessions yet."
+        : "No Claude sessions in this workspace yet. All lists every workspace's.";
   return (
     <aside className="changes sessions-panel" aria-label="Sessions" style={{ "--hue": hue } as CSSProperties}>
       <header className="changes-head queue-head">{head}</header>
       {failed && <div className="queue-banner" role="status">{failed}</div>}
-      {empty ? (
-        <div className="queue-off">
-          <p>No Claude sessions in this workspace yet.</p>
-        </div>
-      ) : (
-        <div className="files-filter sessions-filter">
-          <input
-            type="search"
-            placeholder="Search sessions"
-            title="Every word must be in its name, title, first or last prompt, branch, folder or commits"
-            aria-label="Search sessions"
-            spellCheck={false}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                const first = [...starred, ...active, ...history].find((session) => stateOf(session).kind !== "opening");
-                if (first) pick(first, stateOf(first));
-              } else if (event.key === "Escape") {
-                if (query) setQuery("");
-                else controller.focusTerminal();
-              } else return;
-              event.preventDefault();
-            }}
-          />
-          <button
-            className="files-ignored"
-            aria-pressed={unfinished}
-            title="Only sessions whose last outcome left work for later or waits on you"
-            onClick={() => setUnfinished(!unfinished)}
-          >
-            Unfinished
-          </button>
-          <button
-            className="files-ignored"
-            aria-pressed={all}
-            title={all ? "Show this workspace's sessions" : "Show and search every workspace's sessions"}
-            onClick={() => setAll(!all)}
-          >
-            All
-          </button>
-        </div>
-      )}
-      {sessions && shown.length === 0 && !empty && (
-        <p className="empty">{query.trim() ? `No session holds “${query.trim()}”.` : "No unfinished sessions."}</p>
-      )}
+      <div className="files-filter sessions-filter">
+        <input
+          type="search"
+          placeholder="Search sessions"
+          title="Every word must be in its name, title, first or last prompt, branch, folder or commits"
+          aria-label="Search sessions"
+          spellCheck={false}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              const first = [...starred, ...active, ...history].find((session) => stateOf(session).kind !== "opening");
+              if (first) pick(first, stateOf(first));
+            } else if (event.key === "Escape") {
+              if (query) setQuery("");
+              else controller.focusTerminal();
+            } else return;
+            event.preventDefault();
+          }}
+        />
+        <button
+          className="files-ignored"
+          aria-pressed={unfinished}
+          title="Only sessions whose last outcome left work for later or waits on you"
+          onClick={() => setUnfinished(!unfinished)}
+        >
+          Unfinished
+        </button>
+        <button
+          className="files-ignored"
+          aria-pressed={all}
+          title={all ? "Show this workspace's sessions" : "Show and search every workspace's sessions"}
+          onClick={() => setAll(!all)}
+        >
+          All
+        </button>
+      </div>
+      {sessions && shown.length === 0 && <p className="empty">{none}</p>}
       <div className="sessions-list">
         {group("Starred", starred, "starred")}
         {group("Active", active, "active")}

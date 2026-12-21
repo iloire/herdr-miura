@@ -2,6 +2,11 @@
 
 Newest first. Times are UTC.
 
+## 2026-12-21 20:32 — Sessions panel keeps All in a workspace with no sessions
+
+A workspace without sessions showed only "No Claude sessions in this workspace yet", with no search box and no All
+button, so there was no way from there to every workspace's sessions. The box and both buttons now always show.
+
 ## 2026-12-17 11:44 — Clean up closes old sessions in one go
 
 **Clean up…**, beside Older in the Agents tab, lists the older idle sessions, longest idle first, each with how it ended,
