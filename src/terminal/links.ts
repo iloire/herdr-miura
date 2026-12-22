@@ -6,6 +6,9 @@ export interface Link {
   url?: string;
   commit?: string;
   file?: string;
+  /// The path the pointed word makes alone, when `file` reads on across
+  /// spaces: what to open if the disk has no `file`.
+  fallback?: string;
   /// The number of Claude Code's `[Image #1]`.
   image?: number;
   /// A shell command Claude Code shows as `! cmd` to run in its prompt, without the `!`.
@@ -26,6 +29,13 @@ const PATH_PATTERN = /(?<![\p{L}\p{N}_.\/~@+-])(?:~\/|\.{1,2}\/|\/)?[\p{L}\p{N}_
 /// A word is only a path with a `/` in it, or a name ending in an extension.
 const PATH_SHAPE = /\/|[^.]\.[a-zA-Z]\w*$/;
 
+/// A path from `/`, `~/`, `./` or `../` and the words after it, for a path
+/// with spaces in its names, as `/Users/me/my finances/a.pdf`.
+const SPACED_PATTERN = /(?<![\p{L}\p{N}_.\/~@+-])(?:~\/|\.{1,2}\/|\/)[\p{L}\p{N}_.@+-]+(?:\/[\p{L}\p{N}_.@+-]+)*(?: [\p{L}\p{N}_.@+-]+(?:\/[\p{L}\p{N}_.@+-]+)*)+/gu;
+
+/// A word ending in a file's extension.
+const EXTENSION = /[^.\/]\.[a-zA-Z]\w*$/;
+
 /// How Claude Code shows an image pasted into a prompt.
 const IMAGE_PATTERN = /\[Image #(\d+)\]/g;
 
@@ -41,6 +51,27 @@ function trim(text: string): string {
     }
   }
   return url;
+}
+
+/// How much of a rooted path and the words after it is one path with spaces
+/// in it, or 0 when the first word is the whole path. It reads on from a name
+/// with no extension to the first word that ends in one, or else to the last
+/// word with a `/`. This is a guess, which is why the link keeps a fallback.
+function spacedLength(text: string): number {
+  const words = text.split(" ");
+  // A file is whole already, and a full stop ends the sentence, and the path.
+  if (EXTENSION.test(trim(words[0])) || trim(words[0]) !== words[0]) return 0;
+  let length = words[0].length;
+  let reach = 0;
+  for (const word of words.slice(1)) {
+    length += 1 + word.length;
+    const name = trim(word);
+    const end = length - (word.length - name.length);
+    if (EXTENSION.test(name)) return end;
+    if (name.includes("/")) reach = end;
+    if (name !== word) break;
+  }
+  return reach;
 }
 
 /// What a program's own OSC 8 link points at: a web address opens as one, a
@@ -118,13 +149,20 @@ export function linkAt(grid: Grid, column: number, row: number): Link | null {
     const covered = origin.slice(match.index, match.index + match[0].length);
     if (covered.some((cell) => cell.x === column && cell.y === row)) return { commit: match[0], cells: covered };
   }
+  const pointed = (cells: { x: number; y: number }[]) => cells.some((cell) => cell.x === column && cell.y === row);
+  let word: Link | null = null;
   for (const match of text.matchAll(PATH_PATTERN)) {
     const file = trim(match[0]);
     if (!PATH_SHAPE.test(file)) continue;
     const covered = origin.slice(match.index, match.index + file.length);
-    if (covered.some((cell) => cell.x === column && cell.y === row)) return { file, cells: covered };
+    if (pointed(covered)) word = { file, cells: covered };
   }
-  return null;
+  for (const match of text.matchAll(SPACED_PATTERN)) {
+    const length = spacedLength(match[0]);
+    const covered = origin.slice(match.index, match.index + length);
+    if (pointed(covered)) return { file: match[0].slice(0, length), fallback: word?.file, cells: covered };
+  }
+  return word;
 }
 
 /// How many rows above and below the pointer a `! cmd` is looked for in.

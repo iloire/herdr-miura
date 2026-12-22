@@ -718,13 +718,16 @@ export class Controller {
   /// Opens the file a pane's text names, read from that pane's folder, in the
   /// file's own checkout, which may be a worktree the pane is not in. A folder
   /// is shown in the file manager.
-  openFileLink(name: string, paneId: string): void {
+  openFileLink(name: string, paneId: string, fallback?: string): void {
     const snapshot = this.state.snapshot;
     const directory = paneDirectory(snapshot?.panes.find((pane) => pane.pane_id === paneId));
     if (!directory) return;
     if (paneId !== snapshot?.focused_pane_id) this.request("pane.focus", { pane_id: paneId });
     this.act(
-      findFile(directory, name).then(async (found) => {
+      (async () => {
+        // A path read across spaces is a guess: without it on disk, the word alone is meant.
+        if (fallback && !(await locateFile(directory, name))) name = fallback;
+        const found = await findFile(directory, name);
         if (found) {
           this.set({ files: true, changes: false, queue: false, queueAuto: false, sessions: false, doable: false });
           return this.showFile(found, directory);
@@ -733,15 +736,17 @@ export class Controller {
         if (!located) return this.set({ notice: `No file ${name} from ${directory}` });
         if (located.folder) return openLinkFile(located.path, "reveal");
         await this.openLooseFile(located.path);
-      }),
+      })(),
     );
   }
 
   /// The file or folder a pane's text names, read from that pane's folder, or
-  /// null when there is none.
-  locateLinkFile(name: string, paneId: string): Promise<Located | null> {
+  /// null when there is none. `fallback` is the name to try when `name` is not there.
+  async locateLinkFile(name: string, paneId: string, fallback?: string): Promise<Located | null> {
     const directory = paneDirectory(this.state.snapshot?.panes.find((pane) => pane.pane_id === paneId));
-    return directory ? locateFile(directory, name).catch(() => null) : Promise.resolve(null);
+    if (!directory) return null;
+    const located = await locateFile(directory, name).catch(() => null);
+    return located || !fallback ? located : locateFile(directory, fallback).catch(() => null);
   }
 
   /// A file outside any checkout, which the file view cannot hold: an image

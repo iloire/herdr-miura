@@ -2,6 +2,12 @@
 
 Newest first. Times are UTC.
 
+## 2026-12-22 17:15 — A file path with spaces in it is one link
+
+⌘-click on `/Users/me/my finances/a.pdf` in a terminal read only the word under the pointer, so it opened nothing. A path
+from `/`, `~/`, `./` or `../` now reads on across spaces up to the file's name. When no such file exists, the word
+alone opens as before.
+
 ## 2026-12-22 12:22 — A pinned tab's pin shows wherever its agent or session is listed
 
 The pin was only on the tab strip and, as a count, on the workspace card. An agent's row now carries it too, in the

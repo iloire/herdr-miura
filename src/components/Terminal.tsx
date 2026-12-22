@@ -20,7 +20,7 @@ const BUTTONS: MouseButton[] = ["Left", "Middle", "Right"];
 function sameLink(a: Link | null, b: Link | null): boolean {
   if (!a || !b) return a === b;
   const [ax, bx] = [a.cells[0], b.cells[0]];
-  return a.url === b.url && a.commit === b.commit && a.file === b.file && a.image === b.image && a.command === b.command && a.cells.length === b.cells.length && ax.x === bx.x && ax.y === bx.y;
+  return a.url === b.url && a.commit === b.commit && a.file === b.file && a.fallback === b.fallback && a.image === b.image && a.command === b.command && a.cells.length === b.cells.length && ax.x === bx.x && ax.y === bx.y;
 }
 
 function modifiers(event: MouseEvent | WheelEvent): number {
@@ -195,7 +195,7 @@ export function Terminal({
         setMenu({ ...at, items: [...copy, { label: "Paste", icon: <CopyIcon />, onSelect: () => void paste() }] });
         return;
       }
-      const located = link.file ? controller.locateLinkFile(link.file, pane.pane_id) : Promise.resolve(null);
+      const located = link.file ? controller.locateLinkFile(link.file, pane.pane_id, link.fallback) : Promise.resolve(null);
       void located.then((located) => setMenu({ ...at, items: linkMenu(controller, link, pane.pane_id, located) }));
     };
     const onContextMenu = (event: MouseEvent) => event.preventDefault();
@@ -224,7 +224,7 @@ export function Terminal({
           return;
         }
         if (link?.file && pane) {
-          controller.openFileLink(link.file, pane.pane_id);
+          controller.openFileLink(link.file, pane.pane_id, link.fallback);
           return;
         }
         if (link?.image !== undefined && pane) {

@@ -116,6 +116,30 @@ describe("linkAt", () => {
     expect(linkAt(grid([".env.local"]), 3, 0)?.file).toBe(".env.local");
   });
 
+  it("reads a rooted path on across the spaces in its names", () => {
+    const g = grid(["open /Users/me/my finances/real estate/a-b.pdf now"]);
+    const whole = "/Users/me/my finances/real estate/a-b.pdf";
+    expect(linkAt(g, 8, 0)).toMatchObject({ file: whole, fallback: "/Users/me/my" });
+    expect(linkAt(g, 22, 0)).toMatchObject({ file: whole, fallback: "finances/real" });
+    expect(linkAt(g, 8, 0)?.cells).toHaveLength(whole.length);
+    expect(linkAt(g, 48, 0)).toBeNull();
+    expect(linkAt(grid(["~/My notes.md."]), 6, 0)?.file).toBe("~/My notes.md");
+  });
+
+  it("keeps the word alone as the fallback of a path read across spaces", () => {
+    const g = grid(["/usr/local/bin and run foo.sh"]);
+    expect(linkAt(g, 3, 0)).toMatchObject({ file: "/usr/local/bin and run foo.sh", fallback: "/usr/local/bin" });
+    expect(linkAt(g, 25, 0)?.fallback).toBe("foo.sh");
+  });
+
+  it("does not read on from a file, a relative path or past a full stop", () => {
+    expect(linkAt(grid(["/a/b.md and c/d.ts"]), 2, 0)).toMatchObject({ file: "/a/b.md" });
+    expect(linkAt(grid(["/a/b.md and c/d.ts"]), 2, 0)?.fallback).toBeUndefined();
+    expect(linkAt(grid(["src/app and b.ts"]), 2, 0)?.file).toBe("src/app");
+    expect(linkAt(grid(["/usr/bin. Then a.sh"]), 2, 0)?.file).toBe("/usr/bin");
+    expect(linkAt(grid(["/usr/bin is a folder"]), 2, 0)?.file).toBe("/usr/bin");
+  });
+
   it("leaves a line number out of the path", () => {
     const g = grid(["src/App.tsx:409"]);
     expect(linkAt(g, 3, 0)?.file).toBe("src/App.tsx");

@@ -65,7 +65,7 @@ export function linkMenu(controller: Controller, link: Link, paneId: string, loc
     ];
   }
   return [
-    [{ label: "Open", icon: <FileIcon />, hint: CLICK, onSelect: () => controller.openFileLink(file, paneId) }],
+    [{ label: "Open", icon: <FileIcon />, hint: CLICK, onSelect: () => controller.openFileLink(file, paneId, link.fallback) }],
     [
       { label: "Open with Default App", icon: <OpenIcon />, onSelect: act("default") },
       { label: "Open in VS Code", icon: <CodeIcon />, onSelect: act("vs_code") },
