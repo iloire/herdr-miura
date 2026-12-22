@@ -7,7 +7,7 @@ import { attentionCount } from "./app/attention";
 import { tabGit } from "./app/gitLine";
 import { type HueSlot, workspaceHue, workspaceSlots } from "./app/hue";
 import { loadLayout, type SavedFile, saveLayout } from "./app/layout";
-import { loadPins } from "./app/pins";
+import { loadPins, pinnedTabIds } from "./app/pins";
 import { loadTabColors, saveTabColors, withoutClosedTabs } from "./app/tabColors";
 import { type ClaudeUsage, readClaudeUsage } from "./app/claudeUsage";
 import { type MemoryScope, readMemory, sameMemory } from "./app/memory";
@@ -861,6 +861,7 @@ export default function App() {
                 hue={focusedWorkspace ? workspaceHue(focusedWorkspace, slots) : ""}
                 folders={recentFolders}
                 places={sessionPlaces}
+                pinned={pinnedTabIds(pins, state.snapshot.boot_id)}
                 outcomes={ledger.list}
                 resuming={state.resuming}
               />

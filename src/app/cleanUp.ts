@@ -71,10 +71,11 @@ export function emptiedWorkspaces(panes: ReadonlySet<string>, snapshot: Snapshot
     });
 }
 
-/// What starts ticked: the verified ones that serve nothing, less the latest of
-/// a workspace they would otherwise close.
-export function firstPicks(rows: readonly CleanUpRow[], snapshot: Snapshot): Set<string> {
-  const picks = new Set(rows.filter((row) => row.verified && row.ports.length === 0).map((row) => row.paneId));
+/// What starts ticked: the verified ones that serve nothing and whose tab is
+/// not in `pinned`, less the latest of a workspace they would otherwise close.
+export function firstPicks(rows: readonly CleanUpRow[], snapshot: Snapshot, pinned: ReadonlySet<string> = new Set()): Set<string> {
+  const kept = (row: CleanUpRow) => pinned.has(row.placed.agent.tab_id);
+  const picks = new Set(rows.filter((row) => row.verified && row.ports.length === 0 && !kept(row)).map((row) => row.paneId));
   for (const workspace of emptiedWorkspaces(picks, snapshot)) {
     const latest = rows.filter((row) => row.placed.workspaceId === workspace && picks.has(row.paneId)).at(-1);
     if (latest) picks.delete(latest.paneId);

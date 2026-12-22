@@ -6,6 +6,7 @@ import { formatBytes } from "../app/memory";
 import { isOldAndHeavy } from "../app/oldSessions";
 import { formatMoment, shortSpan } from "../app/time";
 import type { Snapshot } from "../protocol";
+import { PinMark } from "./PinMark";
 
 const LIST = new Intl.ListFormat("en");
 
@@ -15,18 +16,21 @@ const LIST = new Intl.ListFormat("en");
 export function CleanUpDialog({
   rows,
   snapshot,
+  pinned,
   onCloseSessions,
   onClose,
 }: {
   rows: readonly CleanUpRow[];
   snapshot: Snapshot;
+  /// The pinned tabs' ids: their sessions carry a pin and start unticked.
+  pinned: ReadonlySet<string>;
   /// Closes these agents' panes.
   onCloseSessions: (panes: ReadonlySet<string>) => void;
   onClose: () => void;
 }) {
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => () => opener?.focus(), [opener]);
-  const [picks, setPicks] = useState(() => firstPicks(rows, snapshot));
+  const [picks, setPicks] = useState(() => firstPicks(rows, snapshot, pinned));
   const now = Date.now();
   const counts = agentCountsByTab(snapshot);
   const picked = rows.filter((row) => picks.has(row.paneId));
@@ -54,7 +58,7 @@ export function CleanUpDialog({
             <span className="worktrees-eyebrow">Memory · old sessions</span>
             <h2 id="clean-up-title">Clean up</h2>
             <p className="worktrees-summary">
-              {rows.length} idle {rows.length === 1 ? "session holds" : "sessions hold"} {formatBytes(bytes(rows))}. Those verified done start ticked.
+              {rows.length} idle {rows.length === 1 ? "session holds" : "sessions hold"} {formatBytes(bytes(rows))}. Those verified done start ticked, unless pinned.
             </p>
           </div>
           <button autoFocus className="worktrees-close" aria-label="Close" title="Close (Esc)" onClick={onClose}>
@@ -70,7 +74,10 @@ export function CleanUpDialog({
                 <label className="memory-row clean-up-row">
                   <input type="checkbox" checked={picks.has(row.paneId)} onChange={() => toggle(row.paneId)} />
                   <span className="memory-name">
-                    <strong>{agentRowName(row.placed.agent, snapshot.tabs, counts)}</strong>
+                    <strong>
+                      {pinned.has(row.placed.agent.tab_id) && <PinMark />}
+                      {agentRowName(row.placed.agent, snapshot.tabs, counts)}
+                    </strong>
                     <small>
                       <span className="memory-tab">{row.placed.label}</span>
                       {row.unfinished ? <span className="clean-up-left">⚑ {row.unfinished}</span> : row.verified ? "Verified done" : "Didn't say how it ended"}

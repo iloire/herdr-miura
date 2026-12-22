@@ -38,6 +38,11 @@ describe("clean up", () => {
     expect([...firstPicks(rows, snapshot("w/t1/a", "w/t2/b", "w/t3/c", "w/t4/d"))]).toEqual(["a"]);
   });
 
+  it("does not tick a pinned tab's session", () => {
+    const rows = rowsOf([placed("w/t1/a", "verified"), placed("w/t2/b", "verified"), placed("w/t3/c")]);
+    expect([...firstPicks(rows, snapshot("w/t1/a", "w/t2/b", "w/t3/c"), new Set(["t1"]))]).toEqual(["b"]);
+  });
+
   it("does not tick a workspace away: its latest stays", () => {
     const rows = rowsOf([placed("w/t1/a", "verified"), placed("w/t2/b", "verified")]);
     expect([...firstPicks(rows, snapshot("w/t1/a", "w/t2/b"))]).toEqual(["a"]);

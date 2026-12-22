@@ -33,6 +33,7 @@ export function AgentsView({
   snapshot,
   order,
   agents,
+  pinned,
   changedAt,
   messageAt,
   memory,
@@ -53,6 +54,8 @@ export function AgentsView({
   order: AgentsOrder;
   /// Every agent, in the sidebar's order, for the list by activity.
   agents: readonly PlacedAgent[];
+  /// The pinned tabs' ids: their agents' rows carry a pin.
+  pinned: ReadonlySet<string>;
   changedAt: ChangedAt;
   /// When each agent's last message was, by pane.
   messageAt: ChangedAt;
@@ -74,7 +77,7 @@ export function AgentsView({
 }) {
   const now = Date.now();
   const row = (placed: PlacedAgent) => (
-    <AgentRow key={placed.agent.pane_id} controller={controller} snapshot={snapshot} agent={placed.agent} place={placed} />
+    <AgentRow key={placed.agent.pane_id} controller={controller} snapshot={snapshot} agent={placed.agent} pinned={pinned} place={placed} />
   );
   const bytesOf = (placed: PlacedAgent) => agentBytes(placed.agent, memory);
   const figuresRow = (placed: PlacedAgent) => (
@@ -83,6 +86,7 @@ export function AgentsView({
       controller={controller}
       snapshot={snapshot}
       agent={placed.agent}
+      pinned={pinned}
       place={placed}
       figures={
         <AgentFigures

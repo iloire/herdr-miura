@@ -8,7 +8,7 @@ import { type AgentsOrder, loadSidebarView, nextOrder, type PlacedAgent, saveSid
 import { hasGitLine, shownBranch } from "../app/gitLine";
 import { cleanUpRows, closeTargets } from "../app/cleanUp";
 import { colorKey, type HueSlot, workspaceHue } from "../app/hue";
-import { pinKey, pinnedByWorkspace } from "../app/pins";
+import { pinnedByWorkspace, pinnedTabIds } from "../app/pins";
 import { cardOpen, hasChevron, loadOpenCards, saveOpenCards, toggleCard } from "../app/openCards";
 import type { Settings } from "../app/settings";
 import { useAutoCards } from "../app/useAutoCards";
@@ -260,7 +260,8 @@ export function Sidebar({
   };
   const tabCounts = new Map<string, number>();
   for (const tab of snapshot?.tabs ?? []) tabCounts.set(tab.workspace_id, (tabCounts.get(tab.workspace_id) ?? 0) + 1);
-  const pinned = pinnedByWorkspace(snapshot?.tabs ?? [], (tab) => pins.has(pinKey(snapshot?.boot_id ?? "", tab.tab_id)));
+  const pinnedIds = pinnedTabIds(pins, snapshot?.boot_id ?? "");
+  const pinned = pinnedByWorkspace(snapshot?.tabs ?? [], (tab) => pinnedIds.has(tab.tab_id));
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -478,6 +479,7 @@ export function Sidebar({
                     controller={controller}
                     snapshot={snapshot}
                     agents={listed}
+                    pinned={pinnedIds}
                     worktrees={trees}
                     ports={listening}
                     openOn={(worktree) => workspaceOn(worktree, workspaces, folderOf)}
@@ -490,6 +492,7 @@ export function Sidebar({
                   controller={controller}
                   snapshot={snapshot}
                   agents={own}
+                  pinned={pinnedIds}
                   onExpand={cards.details === "never" ? null : () => toggleOpen(workspace.workspace_id)}
                 />
               ))}
@@ -696,6 +699,7 @@ export function Sidebar({
           snapshot={snapshot}
           order={order}
           agents={placed}
+          pinned={pinnedIds}
           changedAt={activeAt}
           messageAt={messageAt}
           memory={memory}
@@ -716,6 +720,7 @@ export function Sidebar({
         <CleanUpDialog
           rows={cleanUpRows(statuses.older, messageAt, memory, ports)}
           snapshot={snapshot}
+          pinned={pinnedIds}
           onCloseSessions={(panes) => {
             const going = closeTargets(panes, snapshot);
             for (const tab_id of going.tabs) controller.request("tab.close", { tab_id });

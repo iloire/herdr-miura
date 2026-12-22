@@ -33,6 +33,12 @@ export function savePins(
   }
 }
 
+/// The ids of the running daemon's pinned tabs, for the lists that mark them.
+export function pinnedTabIds(pins: ReadonlySet<string>, bootId: string): Set<string> {
+  const prefix = `${bootId}/`;
+  return new Set([...pins].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)));
+}
+
 /// The pinned tabs of each workspace, by workspace id, in the daemon's order.
 export function pinnedByWorkspace(tabs: readonly Tab[], isPinned: (tab: Tab) => boolean): Map<string, Tab[]> {
   const byWorkspace = new Map<string, Tab[]>();

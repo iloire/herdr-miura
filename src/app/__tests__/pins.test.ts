@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Tab } from "../../protocol";
-import { loadPins, pinIndex, pinKey, pinnedByWorkspace, savePins } from "../pins";
+import { loadPins, pinIndex, pinKey, pinnedByWorkspace, savePins, pinnedTabIds } from "../pins";
 
 const tab = (tab_id: string, workspace_id = "w", agent_status: Tab["agent_status"] = "idle"): Tab => ({
   tab_id,
@@ -33,6 +33,12 @@ describe("pinIndex", () => {
     expect(pinIndex(tabs, tabs[2], (t) => pinned.has(t.tab_id))).toBe(1);
     // Unpinning the only pinned tab sends it to the front of the rest.
     expect(pinIndex(tabs, tabs[0], (t) => t.tab_id === "a")).toBe(0);
+  });
+});
+
+describe("pinnedTabIds", () => {
+  it("gives the running daemon's pinned tabs and none of an old boot's", () => {
+    expect([...pinnedTabIds(new Set(["boot2/t1", "boot1/t2", "boot2/t3"]), "boot2")]).toEqual(["t1", "t3"]);
   });
 });
 

@@ -6,23 +6,28 @@ import { canLand } from "../changes/land";
 import { isPending, pendingFirst, type Worktree, worktreeName } from "../changes/worktrees";
 import type { Agent, Snapshot, Workspace } from "../protocol";
 import { GitChanged } from "./GitCounts";
+import { PinMark } from "./PinMark";
 import { PortList } from "./Ports";
 import { StatusMark } from "./StatusMark";
 
 /// An agent on a workspace card: its status, then its name, and why it wants
 /// you if it does. A click goes to its tab. Given `place`, its workspace, the
 /// row names that instead of its status: the Agents tab lists by status. Given
-/// `figures` too, the workspace is on hover and they take its place.
+/// `figures` too, the workspace is on hover and they take its place. A pin
+/// follows the name when its tab is in `pinned`.
 export function AgentRow({
   controller,
   snapshot,
   agent,
+  pinned,
   place,
   figures,
 }: {
   controller: Controller;
   snapshot: Snapshot;
   agent: Agent;
+  /// The pinned tabs' ids.
+  pinned: ReadonlySet<string>;
   place?: { label: string; hue: string };
   figures?: ReactNode;
 }) {
@@ -39,6 +44,7 @@ export function AgentRow({
     >
       <StatusMark status={status} verified={verifiedDone(agent)} note={note} />
       <span className="card-row-name">{name}</span>
+      {pinned.has(agent.tab_id) && <PinMark />}
       {figures ?? (place ? (
         <span className="card-row-note card-row-place" style={{ "--hue": place.hue } as CSSProperties}>
           {place.label}
@@ -57,11 +63,13 @@ export function AttentionRows({
   controller,
   snapshot,
   agents,
+  pinned,
   onExpand,
 }: {
   controller: Controller;
   snapshot: Snapshot;
   agents: Agent[];
+  pinned: ReadonlySet<string>;
   /// What `+N more` does; `null` on a card that cannot expand, which lists them all.
   onExpand: (() => void) | null;
 }) {
@@ -70,7 +78,7 @@ export function AttentionRows({
   return (
     <div className="card-rows">
       {rows.map((agent) => (
-        <AgentRow key={agent.pane_id} controller={controller} snapshot={snapshot} agent={agent} />
+        <AgentRow key={agent.pane_id} controller={controller} snapshot={snapshot} agent={agent} pinned={pinned} />
       ))}
       {more > 0 && onExpand && (
         <button className="card-row card-row-more" onClick={onExpand}>
@@ -136,6 +144,7 @@ export function CardDetails({
   controller,
   snapshot,
   agents,
+  pinned,
   worktrees,
   ports,
   openOn,
@@ -145,6 +154,7 @@ export function CardDetails({
   controller: Controller;
   snapshot: Snapshot;
   agents: Agent[];
+  pinned: ReadonlySet<string>;
   worktrees: Worktree[];
   ports: ListeningPort[];
   /// The workspace open on a worktree, when there is one.
@@ -170,7 +180,7 @@ export function CardDetails({
       {agents.length > 0 && (
         <Section title="Agents">
           {agents.map((agent) => (
-            <AgentRow key={agent.pane_id} controller={controller} snapshot={snapshot} agent={agent} />
+            <AgentRow key={agent.pane_id} controller={controller} snapshot={snapshot} agent={agent} pinned={pinned} />
           ))}
         </Section>
       )}

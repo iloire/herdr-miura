@@ -23,6 +23,7 @@ import { relativeTime } from "../app/time";
 import { useHome } from "../app/useHome";
 import type { Snapshot, Workspace } from "../protocol";
 import { ContextMenu, type MenuAt } from "./ContextMenu";
+import { PinMark } from "./PinMark";
 import { RenameField } from "./RenameField";
 import { SessionPreviewDialog } from "./SessionPreviewDialog";
 
@@ -57,6 +58,7 @@ export function SessionsPanel({
   hue,
   folders,
   places,
+  pinned,
   outcomes,
   resuming,
 }: {
@@ -69,6 +71,8 @@ export function SessionsPanel({
   folders: string[] | null;
   /// This computer's workspaces, to say where a session from all of them goes.
   places: SessionPlace[];
+  /// The pinned tabs' ids: a session open in one carries a pin.
+  pinned: ReadonlySet<string>;
   /// The outcome ledger's list, newest first.
   outcomes: Outcome[];
   resuming: ReadonlySet<string>;
@@ -236,7 +240,10 @@ export function SessionsPanel({
             onClick={() => pick(session, state)}
             onContextMenu={(event) => openMenu(event, session)}
           >
-            <span className={label ? "session-title" : "session-title untitled"}>{label ?? "Untitled"}</span>
+            <span className={label ? "session-title" : "session-title untitled"}>
+              {state.kind === "open" && pinned.has(state.tabId) && <PinMark />}
+              {label ?? "Untitled"}
+            </span>
             <span className="session-prompt">{session.prompt}</span>
             {meta}
           </button>

@@ -14,6 +14,7 @@ import type { Agent, Snapshot, Tab } from "../protocol";
 import { AgentCount } from "./AgentCount";
 import { AlertDialog } from "./AlertDialog";
 import { PastedImageDialog } from "./PastedImageDialog";
+import { PinMark } from "./PinMark";
 import { CloseDialog } from "./CloseDialog";
 import { colorSwatches } from "./colorSwatches";
 import { ContextMenu, type MenuAt, type MenuItem } from "./ContextMenu";
@@ -438,11 +439,7 @@ export function TabBar({
                   onDoubleClick={() => setRenaming(tab.tab_id)}
                   onAuxClick={(event) => event.button === 1 && closeByPointer(tab)}
                 >
-                  {pinned && (
-                    <span className="tab-pin" title="Pinned" aria-label="Pinned">
-                      <PinIcon />
-                    </span>
-                  )}
+                  {pinned && <PinMark />}
                   {worktreeTabs.has(tab.tab_id) && (
                     <span className="tab-worktree-mark" title="In a worktree" aria-label="In a worktree">
                       <BranchIcon />

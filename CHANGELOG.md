@@ -2,6 +2,12 @@
 
 Newest first. Times are UTC.
 
+## 2026-12-22 12:22 — A pinned tab's pin shows wherever its agent or session is listed
+
+The pin was only on the tab strip and, as a count, on the workspace card. An agent's row now carries it too, in the
+Agents tab and on a card, and so does a session open in a pinned tab in the Sessions panel. Clean up marks pinned
+sessions and no longer starts them ticked.
+
 ## 2026-12-21 20:50 — Sessions panel has a This workspace / All workspaces switch
 
 The way to every workspace's sessions was a small All button beside the search box, and a workspace with no sessions

@@ -1472,7 +1472,15 @@ body.reordering * {
 
 .tab-pin {
   display: inline-flex;
+  flex: none;
   color: var(--lantern);
+}
+
+/* Before a name that may be cut short, in the Sessions panel and Clean up. */
+.session-title .tab-pin,
+.memory-name .tab-pin {
+  margin-right: 4px;
+  vertical-align: -2px;
 }
 
 .tab-pin svg {
