@@ -14,7 +14,7 @@ import { StatusMark } from "./StatusMark";
 /// you if it does. A click goes to its tab. Given `place`, its workspace, the
 /// row names that instead of its status: the Agents tab lists by status. Given
 /// `figures` too, the workspace is on hover and they take its place. A pin
-/// follows the name when its tab is in `pinned`.
+/// leads the name when its tab is in `pinned`.
 export function AgentRow({
   controller,
   snapshot,
@@ -43,8 +43,8 @@ export function AgentRow({
       onClick={() => controller.request("tab.focus", { tab_id: agent.tab_id })}
     >
       <StatusMark status={status} verified={verifiedDone(agent)} note={note} />
-      <span className="card-row-name">{name}</span>
       {pinned.has(agent.tab_id) && <PinMark />}
+      <span className="card-row-name">{name}</span>
       {figures ?? (place ? (
         <span className="card-row-note card-row-place" style={{ "--hue": place.hue } as CSSProperties}>
           {place.label}

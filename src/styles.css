@@ -1484,8 +1484,27 @@ body.reordering * {
 }
 
 .tab-pin svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
+}
+
+/* A solid pin, not an outline: it has to be found at a glance. */
+.tab-pin path,
+.pinned-tabs path {
+  fill: currentColor;
+}
+
+/* A pinned row's name is bold and in the pin's color, so the row stands out
+   of a list even where the pin itself is small. */
+.card-row:has(.tab-pin) .card-row-name,
+.session-title:has(.tab-pin),
+.memory-name strong:has(.tab-pin) {
+  color: var(--lantern);
+  font-weight: 700;
+}
+
+.tab:has(.tab-pin) .tab-text {
+  font-weight: 700;
 }
 
 .tab-rename {
