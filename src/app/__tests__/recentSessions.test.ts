@@ -23,6 +23,7 @@ function session(id: string, over: Partial<RecentSession> = {}): RecentSession {
     prompt: "a prompt",
     first_prompt: null,
     commits: [],
+    found: null,
     branch: "main",
     folder: "/code/app",
     opens_in: "/code/app",

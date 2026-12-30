@@ -2,6 +2,12 @@
 
 Newest first. Times are UTC.
 
+## 2026-12-30 11:15 — The Sessions search reads the conversation
+
+The search box looked only at a session's name, title, first and last prompt, branch, folder and commits, so a session
+started with a slash command and a link could not be found by what it was about. It now also matches what was typed
+and answered in it, and a row found that way shows the words around the match in place of its last prompt.
+
 ## 2026-12-22 17:15 — A file path with spaces in it is one link
 
 ⌘-click on `/Users/me/my finances/a.pdf` in a terminal read only the word under the pointer, so it opened nothing. A path

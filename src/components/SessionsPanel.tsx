@@ -244,7 +244,13 @@ export function SessionsPanel({
               {state.kind === "open" && pinned.has(state.tabId) && <PinMark />}
               {label ?? "Untitled"}
             </span>
-            <span className="session-prompt">{session.prompt}</span>
+            {session.found ? (
+              <span className="session-prompt session-found" title={session.found}>
+                {session.found}
+              </span>
+            ) : (
+              <span className="session-prompt">{session.prompt}</span>
+            )}
             {meta}
           </button>
         )}

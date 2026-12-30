@@ -7456,6 +7456,11 @@ button.agents-status-head {
   font-size: calc(12px * var(--ui-scale));
 }
 
+/* Words from inside the conversation, not its last prompt. */
+.session-found {
+  font-style: italic;
+}
+
 .session-meta {
   display: flex;
   flex-wrap: wrap;

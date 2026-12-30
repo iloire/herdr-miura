@@ -477,6 +477,27 @@ fn a_query_needs_every_word_somewhere_it_looks() {
 }
 
 #[test]
+fn a_query_finds_what_was_said_and_shows_where() {
+    let f = fixture();
+    let code = f.folder("code");
+    let long = format!("{} Martin Luk trades pullbacks {}", "before ".repeat(10), "after ".repeat(40));
+    let tool = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"a pelican"}]}}"#;
+    f.write(ID, &[user("/video-to-note https://example.com/v", &code), answer(&long), tool.to_owned(), last_prompt("add People to the menu")]);
+    f.write(OTHER, &[user("pause the scheduler", &code), answer("Paused."), last_prompt("ok")]);
+    let cache = Cache::default();
+    let rows = |query: &str| f.ask(&cache, Some(&code), query, &Marks::new());
+    let found = rows("martin menu");
+    assert_eq!(found.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), vec![ID]);
+    let shown = found[0].found.as_deref().unwrap();
+    assert!(shown.starts_with("…") && shown.ends_with("…") && shown.contains("before Martin Luk trades"), "{shown}");
+    assert!(shown.chars().count() < 170);
+    assert_eq!(rows("paused")[0].found.as_deref(), Some("Paused."));
+    // A word the row already shows needs no pointing at, and tools are not searched.
+    assert_eq!(rows("scheduler")[0].found, None);
+    assert!(rows("pelican").is_empty() && rows("martin scheduler").is_empty());
+}
+
+#[test]
 fn a_name_and_star_are_shown_searched_and_used_for_the_tab() {
     let f = fixture();
     let code = f.folder("code");

@@ -55,6 +55,10 @@ const PREVIEW_TAIL: u64 = 2 * 1024 * 1024;
 const PREVIEW_MESSAGES: usize = 12;
 /// Characters of one message in a preview.
 const MAX_PREVIEW_CHARS: usize = 4000;
+/// How much of a message is shown before and after a word found in it. A row
+/// is one line, so little goes before.
+const FOUND_BEFORE: usize = 30;
+const FOUND_AFTER: usize = 120;
 /// What Claude Code writes as a user's message and no person typed.
 const NOT_TYPED: [&str; 5] = ["<command-", "<local-command-", "<task-notification", "<system-reminder", "<bash-"];
 
@@ -86,6 +90,8 @@ pub struct RecentSession {
     pub first_prompt: Option<String>,
     /// The titles of the commits it made, oldest first.
     pub commits: Vec<String>,
+    /// Where the conversation holds a searched word that nothing above does.
+    pub found: Option<String>,
     pub branch: Option<String>,
     /// Where it last worked.
     pub folder: String,
@@ -443,6 +449,9 @@ struct Whole {
     first_prompt: Option<String>,
     /// `(tool_use id, title)`, oldest first.
     commits: Vec<(String, String)>,
+    /// What was typed and answered, a message a line, to search. Tools and
+    /// thinking are most of a transcript; this is some 1% of it.
+    said: String,
 }
 
 impl Whole {
@@ -474,7 +483,9 @@ impl Whole {
         let first = user && self.first_prompt.is_none();
         let commit = contains_bytes(line, b"git commit");
         let failed = user && !self.commits.is_empty() && contains_bytes(line, br#""is_error":true"#);
-        if !(first || commit || failed) {
+        let typed = user && !contains_bytes(line, br#""tool_use_id""#);
+        let answered = contains_bytes(line, br#""type":"assistant""#) && contains_bytes(line, br#""type":"text""#);
+        if !(first || commit || failed || typed || answered) {
             return;
         }
         let Ok(value) = serde_json::from_slice::<Value>(line) else {
@@ -494,7 +505,16 @@ impl Whole {
                 self.first_prompt = Some(one_line(text, MAX_PROMPT_CHARS));
             }
         }
-        if commit && value.get("type").and_then(Value::as_str) == Some("assistant") {
+        let kind = value.get("type").and_then(Value::as_str);
+        if (typed || answered) && matches!(kind, Some("user" | "assistant")) && !flag("isMeta") && !flag("isCompactSummary") {
+            let text = one_line(&message_text(content), usize::MAX);
+            let command = kind == Some("user") && NOT_TYPED.iter().any(|mark| text.starts_with(mark));
+            if !text.is_empty() && !command {
+                self.said.push_str(&text);
+                self.said.push('\n');
+            }
+        }
+        if commit && kind == Some("assistant") {
             for block in of_type("tool_use").filter(|block| block.get("name").and_then(Value::as_str) == Some("Bash")) {
                 let command = block.pointer("/input/command").and_then(Value::as_str).unwrap_or_default();
                 let id = block.get("id").and_then(Value::as_str).unwrap_or_default();
@@ -588,17 +608,16 @@ struct Found {
 pub struct Ask<'a> {
     /// The folders whose sessions, with what is under them; `None` for all.
     pub folders: Option<&'a [String]>,
-    /// Words that must each be in its name, titles, prompts, branch, folder or
-    /// commits; none keeps every session.
+    /// Words that must each be in its name, titles, prompts, branch, folder,
+    /// commits or conversation; none keeps every session.
     pub query: &'a str,
 }
 
-/// Whether every word of `query` is in what is known of a session.
-fn matches(row: &RecentSession, query: &str) -> bool {
+/// `None` unless every word of `query` is in what a row shows of a session or
+/// in `said`, its conversation. For a word only the conversation holds, the
+/// first one's surroundings there are given, to show why the row is listed.
+fn matches(row: &RecentSession, said: &str, query: &str) -> Option<Option<String>> {
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
-    if words.is_empty() {
-        return true;
-    }
     let mut text = [row.name.as_deref(), row.title.as_deref(), Some(&row.prompt), row.first_prompt.as_deref(), row.branch.as_deref(), Some(&row.folder)]
         .into_iter()
         .flatten()
@@ -609,7 +628,30 @@ fn matches(row: &RecentSession, query: &str) -> bool {
         text.push_str(commit);
     }
     let text = text.to_lowercase();
-    words.iter().all(|word| text.contains(word.as_str()))
+    let mut only_said = words.iter().filter(|word| !text.contains(word.as_str())).peekable();
+    let Some(first) = only_said.peek().copied() else {
+        return Some(None);
+    };
+    let lower = said.to_lowercase();
+    if !only_said.all(|word| lower.contains(word.as_str())) {
+        return None;
+    }
+    let at = lower.find(first.as_str())?;
+    let end = at + first.len();
+    // Lowercasing changes the length of a few letters, and so where the word is.
+    let same = lower.len() == said.len() && said.is_char_boundary(at) && said.is_char_boundary(end);
+    Some(Some(around(if same { said } else { &lower }, at, end)))
+}
+
+/// The message holding `text[at..end]`, cut to a little before it and more after.
+fn around(text: &str, at: usize, end: usize) -> String {
+    let line_start = text[..at].rfind('\n').map_or(0, |index| index + 1);
+    let line_end = text[end..].find('\n').map_or(text.len(), |index| end + index);
+    let from = text[line_start..at].char_indices().rev().nth(FOUND_BEFORE - 1).map_or(line_start, |(index, _)| line_start + index);
+    let to = text[end..line_end].char_indices().nth(FOUND_AFTER).map_or(line_end, |(index, _)| end + index);
+    let before = if from > line_start { "…" } else { "" };
+    let after = if to < line_end { "…" } else { "" };
+    format!("{before}{}{after}", text[from..to].trim())
 }
 
 /// What has been read, kept between reads.
@@ -672,9 +714,9 @@ impl Cache {
         found.sort_by(|a, b| b.updated_at.cmp(&a.updated_at).then_with(|| a.id.cmp(&b.id)));
         let mut rows: Vec<RecentSession> = found
             .into_iter()
-            .map(|Found { id, updated_at, summary, whole }| {
+            .filter_map(|Found { id, updated_at, summary, whole }| {
                 let mark = marks.get(&id).cloned().unwrap_or_default();
-                RecentSession {
+                let mut row = RecentSession {
                     running: false,
                     opens_in: None,
                     id,
@@ -684,13 +726,15 @@ impl Cache {
                     prompt: summary.prompt,
                     first_prompt: whole.first_prompt,
                     commits: whole.commits.into_iter().map(|(_, title)| title).collect(),
+                    found: None,
                     branch: summary.branch,
                     folder: summary.folder,
                     updated_at,
                     queue: summary.queue,
-                }
+                };
+                row.found = matches(&row, &whole.said, ask.query)?;
+                Some(row)
             })
-            .filter(|row| matches(row, ask.query))
             .collect();
         let mut others = 0;
         rows.retain(|row| {

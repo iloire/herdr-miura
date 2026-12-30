@@ -21,6 +21,8 @@ export interface RecentSession {
   first_prompt: string | null;
   /// Titles of the commits it made, oldest first.
   commits: string[];
+  /// Where the conversation holds a searched word that nothing else here does.
+  found: string | null;
   branch: string | null;
   folder: string;
   /// Where a tab would open: `folder`, its main checkout when `folder` was a
@@ -53,7 +55,7 @@ export interface SessionPreview {
 export const readSessionPreview = (session: string) => invoke<SessionPreview>("session_preview", { session });
 
 /// The sessions of `folders`, or of every folder when null, whose name, titles,
-/// prompts, branch, folder or commits hold every word of `query`.
+/// prompts, branch, folder, commits or conversation hold every word of `query`.
 export const readRecentSessions = (folders: string[] | null, query = "") => invoke<RecentSession[]>("recent_sessions", { folders, query });
 
 export const starSession = (session: string, starred: boolean) => invoke("session_star", { session, starred });
