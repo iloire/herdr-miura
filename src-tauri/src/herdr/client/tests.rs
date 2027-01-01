@@ -300,3 +300,47 @@ fn live_daemon() {
     client.handle.disconnect();
 }
 mod ssh;
+
+#[test]
+fn a_missing_daemon_is_started_and_waited_for() {
+    let dir = tempfile::Builder::new().prefix("ht").tempdir_in("/tmp").unwrap();
+    let path = dir.path().join("c.sock");
+    let started = dir.path().join("started");
+    // Stands in for `herdr server`: it leaves a mark, and the test listens.
+    let mut starter = process::Command::new("/bin/sh");
+    starter.arg("-c").arg(r#"touch "$0"; sleep 5"#).arg(&started);
+    let client = connect_or_start_at(path.clone(), starter, options()).unwrap();
+    let deadline = Instant::now() + WAIT;
+    while !started.exists() {
+        assert!(Instant::now() < deadline, "the starter never ran");
+        thread::sleep(Duration::from_millis(10));
+    }
+    let listener = UnixListener::bind(&path).unwrap();
+    let _daemon = handshake(&listener);
+    assert!(matches!(next(&client.events), Event::Connected(_)));
+}
+
+#[test]
+fn a_daemon_that_fails_to_start_is_unreachable() {
+    let dir = tempfile::Builder::new().prefix("ht").tempdir_in("/tmp").unwrap();
+    let mut starter = process::Command::new("/bin/sh");
+    starter.args(["-c", "exit 1"]);
+    let client = connect_or_start_at(dir.path().join("c.sock"), starter, options()).unwrap();
+    let Event::Disconnected { reason, retry } = next(&client.events) else {
+        panic!("expected the failure");
+    };
+    assert!(reason.starts_with("could not reach the Herdr daemon"), "{reason}");
+    assert!(retry);
+}
+
+#[test]
+fn a_running_daemon_is_not_started_again() {
+    let (dir, path, listener) = listener();
+    let started = dir.path().join("started");
+    let mut starter = process::Command::new("/bin/sh");
+    starter.arg("-c").arg(r#"touch "$0""#).arg(&started);
+    let client = connect_or_start_at(path, starter, options()).unwrap();
+    let _daemon = handshake(&listener);
+    assert!(matches!(next(&client.events), Event::Connected(_)));
+    assert!(!started.exists());
+}

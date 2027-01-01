@@ -2,6 +2,12 @@
 
 Newest first. Times are UTC.
 
+## 2027-01-01 18:17 — The app starts Herdr when it is not running
+
+After a restart the app opens at login, before any terminal has started Herdr, and it sat on an empty window where
+Reconnect could only fail. It now starts the daemon itself, through the login shell so panes get the usual `PATH`.
+Stable and Edge opening together start one daemon between them.
+
 ## 2026-12-30 11:15 — The Sessions search reads the conversation
 
 The search box looked only at a session's name, title, first and last prompt, branch, folder and commits, so a session

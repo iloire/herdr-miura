@@ -8,6 +8,8 @@ mod codec;
 mod endpoint;
 mod error;
 mod health;
+#[cfg(unix)]
+mod launch;
 mod session;
 mod socket;
 pub mod ssh;

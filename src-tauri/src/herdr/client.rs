@@ -5,7 +5,8 @@
 //! bounded channel and never blocks or touches the socket itself.
 //!
 //! Nothing here reconnects or replays: a failed connection reports why and
-//! stops, and the app decides whether to connect again.
+//! stops, and the app decides whether to connect again. The one thing it
+//! does beyond dialling is start this machine's daemon when none is running.
 
 use super::{
     Error, Result, codec,
@@ -96,7 +97,9 @@ pub enum Target {
 }
 
 enum Endpoint {
-    Socket(PathBuf),
+    /// The socket, and for this machine's own daemon the command that
+    /// starts it when nothing listens there.
+    Socket(PathBuf, Option<process::Command>),
     /// The host, for messages, and the `ssh` that reaches it.
     Ssh(String, process::Command),
 }
@@ -105,7 +108,7 @@ enum Endpoint {
 /// on the worker, and a failure arrives as `Disconnected`.
 pub fn connect(target: Target, options: ConnectOptions) -> Result<Client> {
     match target {
-        Target::Local => start(Endpoint::Socket(socket::client_socket_path()), options),
+        Target::Local => start(Endpoint::Socket(socket::client_socket_path(), starter()), options),
         Target::Ssh(host) => {
             ssh::validate_target(&host)?;
             let command = ssh::command(&host, ssh::control_dir().as_deref());
@@ -116,7 +119,23 @@ pub fn connect(target: Target, options: ConnectOptions) -> Result<Client> {
 
 #[cfg(test)]
 pub(crate) fn connect_at(path: PathBuf, options: ConnectOptions) -> Result<Client> {
-    start(Endpoint::Socket(path), options)
+    start(Endpoint::Socket(path, None), options)
+}
+
+/// A socket at `path` that `starter` is run to bring up.
+#[cfg(test)]
+pub(crate) fn connect_or_start_at(path: PathBuf, starter: process::Command, options: ConnectOptions) -> Result<Client> {
+    start(Endpoint::Socket(path, Some(starter)), options)
+}
+
+#[cfg(unix)]
+fn starter() -> Option<process::Command> {
+    Some(super::launch::command())
+}
+
+#[cfg(not(unix))]
+fn starter() -> Option<process::Command> {
+    None
 }
 
 /// `command` stands in for `ssh`: anything that prints the marker and then
@@ -147,7 +166,7 @@ fn start(endpoint: Endpoint, options: ConnectOptions) -> Result<Client> {
                 stop: &worker_stop,
             };
             let result = match endpoint {
-                Endpoint::Socket(path) => run_socket(&path, link, emit),
+                Endpoint::Socket(path, starter) => run_socket(&path, starter, link, emit),
                 Endpoint::Ssh(host, command) => run_ssh(&host, command, link, emit),
             };
             if worker_stop.load(Ordering::Acquire) {
@@ -230,10 +249,20 @@ fn spawn_reader(reader: impl Read + Send + 'static, inbox: SyncSender<Input>) ->
 }
 
 #[cfg(unix)]
-fn run_socket(path: &Path, link: Link<'_>, mut emit: impl FnMut(Event)) -> Result<()> {
+fn run_socket(
+    path: &Path,
+    starter: Option<process::Command>,
+    link: Link<'_>,
+    mut emit: impl FnMut(Event),
+) -> Result<()> {
+    use super::launch;
     use std::{net::Shutdown, os::unix::net::UnixStream};
 
-    let mut stream = UnixStream::connect(path).map_err(|source| Error::Connect {
+    let stream = match (UnixStream::connect(path), starter) {
+        (Err(error), Some(starter)) if launch::absent(&error) => launch::start(path, starter, link.stop),
+        (answer, _) => answer,
+    };
+    let mut stream = stream.map_err(|source| Error::Connect {
         path: path.to_owned(),
         source,
     })?;
@@ -247,7 +276,7 @@ fn run_socket(path: &Path, link: Link<'_>, mut emit: impl FnMut(Event)) -> Resul
 }
 
 #[cfg(not(unix))]
-fn run_socket(_: &Path, _: Link<'_>, _: impl FnMut(Event)) -> Result<()> {
+fn run_socket(_: &Path, _: Option<process::Command>, _: Link<'_>, _: impl FnMut(Event)) -> Result<()> {
     Err(Error::UnsupportedPlatform)
 }
 
